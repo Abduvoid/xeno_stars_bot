@@ -1,0 +1,45 @@
+from .models import AuditLog, SystemSetting
+
+# Valid setting keys ONLY. No prices live in code: values are seeded once by migration
+# (dashboard.0002_seed_settings) and from then on exist only in the database. None = not configured.
+KEYS = (
+    "stars_unit_price", "stars_min_qty", "stars_max_qty", "min_deposit", "max_deposit",
+    "premium_1m_price", "premium_3m_price", "premium_6m_price", "premium_12m_price",
+    "supplier_low_balance",
+)
+DEFAULTS = dict.fromkeys(KEYS)  # kept for callers that iterate keys
+
+
+def get_int(key):
+    if key not in DEFAULTS:
+        raise KeyError(key)
+    row = SystemSetting.objects.filter(key=key).first()
+    return None if row is None else int(row.value)
+
+
+def require_int(key):
+    """Like get_int but a missing setting is a clear, user-facing configuration error (never a silent default)."""
+    from apps.wallet.errors import ServiceError
+    v = get_int(key)
+    if v is None:
+        raise ServiceError(f"'{key}' is not configured by the administrator", "price_not_configured", 409)
+    return v
+
+
+def set_int(key, value):
+    if key not in DEFAULTS:
+        raise KeyError(key)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError("value must be a non-negative integer")
+    if key == "stars_unit_price" and value == 0:
+        raise ValueError("stars_unit_price must be positive")
+    SystemSetting.objects.update_or_create(key=key, defaults={"value": str(value)})
+
+
+def audit(actor, action, target=None, **metadata):
+    AuditLog.objects.create(
+        actor=actor, action=action,
+        target_type=type(target).__name__ if target is not None else "",
+        target_id=str(getattr(target, "pk", "")) if target is not None else "",
+        metadata=metadata,
+    )

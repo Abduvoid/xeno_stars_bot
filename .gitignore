@@ -1,0 +1,15 @@
+.env
+__pycache__/
+*.sqlite3
+node_modules/
+.next/
+venv/
+tools/
+.venv/
+.pytest_cache/
+backend/media/
+*.log
+.env.*
+!.env.example
+frontend/.env*.local
+*.tsbuildinfo
