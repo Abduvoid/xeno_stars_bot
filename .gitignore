@@ -13,3 +13,4 @@ backend/media/
 !.env.example
 frontend/.env*.local
 *.tsbuildinfo
+logs/

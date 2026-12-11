@@ -125,7 +125,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "telegram_id", "tg_username", "first_name", "is_staff", "is_superuser", "is_blocked",
+        fields = ["id", "telegram_id", "tg_username", "first_name", "phone", "is_staff", "is_superuser", "is_blocked",
                   "date_joined", "balance", "spent", "orders_count"]
 
 
@@ -150,7 +150,7 @@ class UserListView(APIView):
     def get(self, request):
         qs = _users_qs()
         if q := request.query_params.get("q", "").strip().lstrip("@"):
-            cond = Q(tg_username__icontains=q) | Q(first_name__icontains=q)
+            cond = Q(tg_username__icontains=q) | Q(first_name__icontains=q) | Q(phone__icontains=q)
             if q.isdigit():
                 cond |= Q(telegram_id=int(q))
             qs = qs.filter(cond)

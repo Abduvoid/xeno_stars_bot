@@ -31,6 +31,12 @@ def reply_menu(webapp_url: str) -> ReplyKeyboardMarkup:
                                input_field_placeholder="Menyu tugmasini bosing")
 
 
+def phone_kb() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(keyboard=[[T.kbtn("phone", "Raqamni yuborish", "success", request_contact=True)]],
+                               resize_keyboard=True, one_time_keyboard=True,
+                               input_field_placeholder="Pastdagi tugmani bosing")
+
+
 def home_kb(webapp_url: str, channel_url: str | None) -> InlineKeyboardMarkup:
     wa = webapp_info(webapp_url)
     return _m([

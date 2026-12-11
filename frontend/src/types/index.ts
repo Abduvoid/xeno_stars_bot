@@ -17,7 +17,7 @@ export type PremiumPlans = { plans: { months: number; price: number | null }[]; 
 export type Paged<T> = { count: number; results: T[] };
 export type AdminDeposit = Deposit & { user_id: number; telegram_id: number | null; tg_username: string; has_receipt: boolean; reviewed_at: string | null };
 export type AdminOrder = Order & { user_id: number; telegram_id: number | null; tg_username: string; supplier_name: string | null; external_id: string; attempts: number; last_error: string };
-export type AdminUser = { id: number; telegram_id: number | null; tg_username: string; first_name: string; is_staff: boolean; is_superuser: boolean; is_blocked: boolean; date_joined: string; balance: number; spent: number; orders_count: number };
+export type AdminUser = { id: number; telegram_id: number | null; tg_username: string; first_name: string; phone: string; is_staff: boolean; is_superuser: boolean; is_blocked: boolean; date_joined: string; balance: number; spent: number; orders_count: number };
 export type AdminUserDetail = AdminUser & { transactions: Tx[]; orders: AdminOrder[]; deposits: AdminDeposit[] };
 export type Stats = {
   days: number; since: string;

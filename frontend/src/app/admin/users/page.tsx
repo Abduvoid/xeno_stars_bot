@@ -17,7 +17,7 @@ export default function AdminUsers() {
   return (
     <div className="space-y-3">
       <Chips value={role} options={ROLES} onChange={setRole} />
-      <SearchBox onSearch={setQ} placeholder="@username, ism yoki Telegram ID" />
+      <SearchBox onSearch={setQ} placeholder="@username, ism, telefon yoki Telegram ID" />
       {list.error ? <ErrorState text={adminErr(list.error)} onRetry={list.reload} />
         : list.loading && !list.items.length ? <Skeleton className="h-32" />
         : !list.items.length ? <EmptyState title="Foydalanuvchi topilmadi" />
@@ -28,7 +28,7 @@ export default function AdminUsers() {
                   <p className="truncate font-medium">{u.first_name || who(u)}
                     {u.is_superuser ? <span className="ml-2 text-xs text-gold-300">bosh admin</span> : u.is_staff ? <span className="ml-2 text-xs text-electric-400">admin</span> : null}
                     {u.is_blocked && <span className="ml-2 text-xs text-rose-300">bloklangan</span>}</p>
-                  <p className="text-xs text-white/50">{who(u)} · {u.orders_count} buyurtma · sarflagan {uzs(u.spent)}</p>
+                  <p className="text-xs text-white/50">{who(u)}{u.phone ? ` · ${u.phone}` : ""} · {u.orders_count} buyurtma · sarflagan {uzs(u.spent)}</p>
                 </div>
                 <span className="text-sm">{uzs(u.balance)}</span>
                 <ChevronRight className="h-4 w-4 text-white/30" />

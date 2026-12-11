@@ -254,3 +254,12 @@ def recipient_line(r: dict) -> str:
         return f"{E('ok')} @{escape(r['username'])} — {escape(r['display_name'])}"
     return (f"{E('warn')} @{escape(r['username'])} — Telegram orqali tasdiqlab bo'lmadi. "
             "Username to'g'riligiga o'zingiz ishonch hosil qiling.")
+
+
+def phone_request_text() -> str:
+    return (f"{E('phone')} <b>Telefon raqamingizni tasdiqlang</b>\n\n"
+            "Botdan foydalanish uchun pastdagi <b>«Raqamni yuborish»</b> tugmasini bosing.\n"
+            "Raqamingiz faqat buyurtmalaringiz bo'yicha siz bilan bog'lanish uchun kerak.")
+
+
+PHONE_NOT_OWN = "Faqat o'zingizning raqamingizni yuboring: pastdagi «Raqamni yuborish» tugmasini bosing."

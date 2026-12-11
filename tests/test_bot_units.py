@@ -1,3 +1,4 @@
+import json
 import asyncio
 import httpx
 import pytest
@@ -185,3 +186,20 @@ def test_every_emoji_in_bot_messages_is_a_theme_slot():
             if legacy and line.rstrip().endswith("}"):
                 legacy = False
     assert not bad, "plain emoji outside the theme (add a slot in both theme.py files and use E(...)): " + ", ".join(bad)
+
+def test_client_knows_who_shared_a_phone():
+    phones = {}
+
+    def handler(req):
+        body = json.loads(req.content or b"{}")
+        if "phone" in body:
+            phones[body["telegram_id"]] = body["phone"]
+        return httpx.Response(200, json={"token": "T", "profile": {"phone": phones.get(body.get("telegram_id"), "")}})
+
+    async def go():
+        c = _client(handler); u = SimpleNamespace(id=5, username="", first_name="B")
+        assert await c.has_phone(u) is False
+        await c.save_phone(u, "+998901234567")
+        assert await c.has_phone(u) is True
+        await c.close()
+    asyncio.run(go())

@@ -16,7 +16,12 @@ from apps.wallet.errors import ServiceError
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["telegram_id", "tg_username", "first_name", "photo_url", "date_joined", "is_staff", "is_superuser"]
+        fields = ["telegram_id", "tg_username", "first_name", "photo_url", "phone", "date_joined", "is_staff", "is_superuser"]
+
+
+def normalize_phone(raw) -> str:
+    digits = "".join(ch for ch in str(raw or "") if ch.isdigit())
+    return f"+{digits}" if 7 <= len(digits) <= 15 else ""
 
 
 def upsert_telegram_user(tid, username="", first_name="", photo_url=""):
@@ -73,6 +78,13 @@ class BotAuthView(APIView):
         except (KeyError, ValueError, TypeError):
             raise ServiceError("telegram_id required", "bad_request")
         user = upsert_telegram_user(tid, request.data.get("username", ""), request.data.get("first_name", ""))
+        if "phone" in request.data:
+            # The bot sends this only for a contact Telegram itself attached to the user's own account.
+            phone = normalize_phone(request.data.get("phone"))
+            if not phone:
+                raise ServiceError("Invalid phone number", "bad_phone")
+            User.objects.filter(pk=user.pk).update(phone=phone)
+            user.phone = phone
         if user.is_blocked or not user.is_active:
             raise ServiceError("Account disabled", "blocked", 403)
         return Response({"token": issue_token(user), "profile": ProfileSerializer(user).data})

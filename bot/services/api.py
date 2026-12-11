@@ -18,6 +18,7 @@ class ApiClient:
         self._http = httpx.AsyncClient(base_url=base_url, timeout=15, transport=transport)
         self._secret = bot_secret
         self._tokens: dict[int, tuple[str, float]] = {}
+        self._phones: set[int] = set()  # users known to have shared their phone number
         self._settings: tuple[dict, float] | None = None
 
     async def close(self):
@@ -46,8 +47,26 @@ class ApiClient:
         data = await self._request("POST", "/api/bot/auth/", headers={"X-Bot-Secret": self._secret},
                                    json={"telegram_id": tg_user.id, "username": tg_user.username or "",
                                          "first_name": tg_user.first_name or ""})
-        self._tokens[tg_user.id] = (data["token"], time.time() + self.TOKEN_TTL)
+        self._remember(tg_user.id, data)
         return data["token"]
+
+    def _remember(self, tid, data):
+        self._tokens[tid] = (data["token"], time.time() + self.TOKEN_TTL)
+        if (data.get("profile") or {}).get("phone"):
+            self._phones.add(tid)
+
+    async def has_phone(self, tg_user) -> bool:
+        if tg_user.id not in self._phones:
+            self._tokens.pop(tg_user.id, None)  # re-read the profile: the number may have been saved meanwhile
+            await self.token_for(tg_user)
+        return tg_user.id in self._phones
+
+    async def save_phone(self, tg_user, phone: str):
+        """Only for a contact Telegram attached to the sender's own account (checked by the caller)."""
+        data = await self._request("POST", "/api/bot/auth/", headers={"X-Bot-Secret": self._secret},
+                                   json={"telegram_id": tg_user.id, "username": tg_user.username or "",
+                                         "first_name": tg_user.first_name or "", "phone": phone})
+        self._remember(tg_user.id, data)
 
     async def call(self, tg_user, method, path, **kw):
         return await self._request(method, path, token=await self.token_for(tg_user), **kw)

@@ -47,3 +47,31 @@ def test_public_settings_from_db_and_no_secrets(superadmin):
     d = c.get("/api/public/settings/").data
     assert d["stars_unit_price"] == 205 and d["premium_1m_price"] == 60000
     assert "123456:TEST-TOKEN" not in str(d) and "test-bot-secret" not in str(d)
+
+
+@pytest.mark.django_db
+def test_bot_saves_the_shared_phone_and_admin_sees_it(superadmin):
+    r = bot_post({"telegram_id": 77, "first_name": "Zed", "phone": "998 90 123-45-67"})
+    assert r.status_code == 200 and r.data["profile"]["phone"] == "+998901234567"
+    bot_post({"telegram_id": 77, "first_name": "Zed"})  # a later login without a phone keeps the number
+    u = User.objects.get(telegram_id=77)
+    assert u.phone == "+998901234567"
+    admin = APIClient(); admin.force_authenticate(superadmin)
+    assert admin.get(f"/api/admin/users/{u.pk}/").data["phone"] == "+998901234567"
+    found = admin.get("/api/admin/users/?q=90123").data
+    assert [x["telegram_id"] for x in found["results"]] == [77]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("phone", ["", "abc", "12", "1" * 20])
+def test_bot_rejects_a_bad_phone(phone):
+    assert bot_post({"telegram_id": 77, "phone": phone}).status_code == 400
+    assert not User.objects.filter(telegram_id=77).exclude(phone="").exists()
+
+
+@pytest.mark.django_db
+def test_users_cannot_set_a_phone_themselves(user):
+    c = APIClient(); c.force_authenticate(user)
+    c.post("/api/user/profile/", {"phone": "+998901234567"}, format="json")
+    user.refresh_from_db()
+    assert user.phone == ""
