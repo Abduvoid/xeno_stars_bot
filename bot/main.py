@@ -47,7 +47,7 @@ async def main():
         # Cosmetic: a network blip here must not keep the bot down (polling has its own retry loop).
         for attempt in range(5):
             try:
-                button = MenuButtonWebApp(text="XENO STARS", web_app=WebAppInfo(url=cfg.webapp_url))
+                button = MenuButtonWebApp(text="RMR STARS", web_app=WebAppInfo(url=cfg.webapp_url))
                 await bot.set_chat_menu_button(menu_button=button)
                 if cfg.admin_id:  # a chat-specific button overrides the default: keep the admin's in step too
                     await bot.set_chat_menu_button(chat_id=cfg.admin_id, menu_button=button)

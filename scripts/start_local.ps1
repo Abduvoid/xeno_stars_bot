@@ -34,4 +34,4 @@ Start-Sleep -Seconds 5
 Start-Process -FilePath $py -ArgumentList "-m","bot.main" -WorkingDirectory $root
 $sms = (Get-Content $envPath -Encoding UTF8 | Where-Object { $_ -match "^SMS_WEBHOOK_SECRET=" }) -replace "^SMS_WEBHOOK_SECRET=", ""
 if ($sms) { Write-Host "SMS forwarder URL (put it in the phone app): $url/api/payments/sms/$sms/" }
-Write-Host "XENO STARS BOT is running. Keep this laptop on. Open Telegram -> @xeno_stars_bot -> /start"
+Write-Host "RMR STARS BOT is running. Keep this laptop on. Open Telegram -> @xeno_stars_bot -> /start"

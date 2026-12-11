@@ -15,7 +15,7 @@ export function StarLoader({ label = "Yuklanmoqda…" }: { label?: string }) {
         <div className="spin-slow absolute inset-0 rounded-full border-2 border-white/[.06] border-t-gold-400" />
         <StarArt size={52} className="float" />
       </div>
-      <div className="text-center"><p className="font-display text-[17px] font-extrabold tracking-tight">XENO<span className="gold-text">STARS</span></p><p className="mt-1.5 text-[13px] text-white/45">{label}</p></div>
+      <div className="text-center"><p className="font-display text-[17px] font-extrabold tracking-tight">RMR<span className="gold-text">STARS</span></p><p className="mt-1.5 text-[13px] text-white/45">{label}</p></div>
     </div>
   );
 }

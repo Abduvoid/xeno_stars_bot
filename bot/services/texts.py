@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from bot.services.theme import E
 
 
-BRAND = "XENO STARS BOT"
+BRAND = "RMR STARS BOT"
 
 
 def uzs(n: int) -> str:

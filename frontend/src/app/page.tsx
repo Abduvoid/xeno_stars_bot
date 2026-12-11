@@ -28,7 +28,7 @@ function Hero() {
       <div className="relative z-[2] flex h-full flex-col justify-between p-5">
         <span className="chip w-fit !border-gold-400/25 !bg-gold-400/10 !text-gold-300"><Zap className="h-3 w-3" />Avtomatik yetkazish</span>
         <div>
-          <p className="font-display text-[26px] font-extrabold leading-[1.05] tracking-tight">XENO<br /><span className="gold-text">STARS</span></p>
+          <p className="font-display text-[26px] font-extrabold leading-[1.05] tracking-tight">RMR<br /><span className="gold-text">STARS</span></p>
           <p className="mt-1.5 max-w-[60%] text-[12.5px] leading-snug text-white/60">Stars, Premium va Gift — bir necha soniyada</p>
         </div>
       </div>

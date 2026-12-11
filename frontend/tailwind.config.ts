@@ -5,7 +5,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // XENO STARS: near-black surfaces (cheap to paint, OLED friendly), gold for Stars, violet for Premium
+        // RMR STARS: near-black surfaces (cheap to paint, OLED friendly), gold for Stars, violet for Premium
         ink: { 950: "#050507", 900: "#0B0B0F", 800: "#131318", 700: "#1B1B22", 600: "#25252E", 500: "#32323D" },
         navy: { 950: "#050507", 900: "#0B0B0F", 800: "#131318", 700: "#1B1B22" },
         electric: { 300: "#C4B5FD", 400: "#A78BFA", 500: "#8B5CF6", 600: "#7C3AED" },

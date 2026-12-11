@@ -1,4 +1,4 @@
-# One-time setup: run XENO STARS at every Windows logon, and keep the laptop awake while it is plugged in.
+# One-time setup: run RMR STARS at every Windows logon, and keep the laptop awake while it is plugged in.
 #   powershell -ExecutionPolicy Bypass -File scripts\install_autostart.ps1
 $ErrorActionPreference = "Stop"
 $script = Join-Path $PSScriptRoot "autostart.ps1"
@@ -11,7 +11,7 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
   -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName "XenoStars" -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
-  -Description "XENO STARS bot: tunnel, backend, worker, Mini App, bot + watchdog" -Force | Out-Null
+  -Description "RMR STARS bot: tunnel, backend, worker, Mini App, bot + watchdog" -Force | Out-Null
 Write-Host "Scheduled task 'XenoStars' registered (runs at logon)."
 
 # Plugged in: never sleep or hibernate, and keep running with the lid closed. On battery Windows keeps its defaults.

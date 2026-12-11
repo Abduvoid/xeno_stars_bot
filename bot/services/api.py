@@ -1,4 +1,4 @@
-"""Thin async client for the XENO STARS backend. The bot holds no business logic or balances."""
+"""Thin async client for the RMR STARS backend. The bot holds no business logic or balances."""
 import time
 
 import httpx

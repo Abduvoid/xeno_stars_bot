@@ -9,7 +9,7 @@ import "@/styles/globals.css";
 const inter = Inter({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-inter", display: "swap" });
 const display = Unbounded({ subsets: ["latin", "latin-ext", "cyrillic"], weight: ["600", "700", "800"], variable: "--font-display", display: "swap" });
 
-export const metadata: Metadata = { title: "XENO STARS", description: "Telegram Stars, Premium va Gift — bir necha soniyada" };
+export const metadata: Metadata = { title: "RMR STARS", description: "Telegram Stars, Premium va Gift — bir necha soniyada" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, viewportFit: "cover", themeColor: "#050507" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

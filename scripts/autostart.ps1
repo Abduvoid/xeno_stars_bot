@@ -1,4 +1,4 @@
-# XENO STARS on a laptop, unattended: started at Windows logon by the "XenoStars" scheduled task
+# RMR STARS on a laptop, unattended: started at Windows logon by the "XenoStars" scheduled task
 # (scripts\install_autostart.ps1). Starts the tunnel, backend, worker, Mini App and bot with no windows, then
 # watches them: anything that stops is started again. A new tunnel URL is written to .env, the backend and bot
 # are restarted to pick it up, and the admin gets the new Mini App and SMS-forwarder addresses in Telegram.
@@ -96,7 +96,7 @@ function Start-Tunnel {
 
 function Send-Addresses {
   $sms = Get-EnvValue "SMS_WEBHOOK_SECRET"
-  $text = "<b>XENO STARS ishga tushdi</b>`n`nMini App: $($script:url)"
+  $text = "<b>RMR STARS ishga tushdi</b>`n`nMini App: $($script:url)"
   if ($sms) { $text += "`n`n<b>MacroDroid uchun yangi manzil</b> (eskisini shu bilan almashtiring):`n<code>$($script:url)/api/payments/sms/$sms/</code>" }
   Send-Admin $text
 }

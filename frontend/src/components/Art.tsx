@@ -79,7 +79,7 @@ export function Logo({ size = 30, word = true }: { size?: number; word?: boolean
   return (
     <div className="flex items-center gap-2">
       <StarArt size={size} className="-rotate-12 drop-shadow-[0_4px_10px_rgba(245,196,81,.35)]" />
-      {word && <span className="font-display text-[17px] font-extrabold leading-none tracking-tight">XENO<span className="gold-text">STARS</span></span>}
+      {word && <span className="font-display text-[17px] font-extrabold leading-none tracking-tight">RMR<span className="gold-text">STARS</span></span>}
     </div>
   );
 }
