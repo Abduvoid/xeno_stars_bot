@@ -30,8 +30,6 @@ def setup(cfg, api):
             await state.clear()
         user = event.from_user
         try:
-            if not await api.has_phone(user):
-                return await ask_phone(event)
             s = await api.public_settings()
             w = await api.call(user, "GET", "/api/wallet/")
         except ApiError as e:
@@ -40,14 +38,11 @@ def setup(cfg, api):
             await _drop_reply_keyboard(event)
         await show(event, texts.home_text(user, w["balance"], s), kb.home_kb(cfg.webapp_url, s.get("channel_url")))
 
-    async def ask_phone(event):
-        m = event.message if isinstance(event, CallbackQuery) else event
-        await m.answer(texts.phone_request_text(), parse_mode="HTML", reply_markup=kb.phone_kb())
-
     @router.message(F.contact)
     async def got_contact(m: Message, state: FSMContext):
+        """Never asked for; if someone sends their OWN contact anyway, keep the number for the admin."""
         if m.contact.user_id != m.from_user.id:  # someone else's card: not this account's number
-            return await m.answer(texts.PHONE_NOT_OWN, reply_markup=kb.phone_kb())
+            return await home(m, state)
         try:
             await api.save_phone(m.from_user, m.contact.phone_number)
         except ApiError as e:

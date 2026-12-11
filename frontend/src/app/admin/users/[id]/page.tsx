@@ -72,7 +72,7 @@ export default function AdminUserPage() {
           <p className="gold-text text-2xl">{uzs(d.balance)}</p>
         </div>
         <div className="flex justify-between text-sm"><span className="text-white/60">Telefon</span>
-          {d.phone ? <a href={`tel:${d.phone}`} className="font-medium text-gold-300">{d.phone}</a> : <span className="text-white/40">yubormagan</span>}</div>
+          {d.phone ? <a href={`tel:${d.phone}`} className="font-medium text-gold-300">{d.phone}</a> : <span className="text-white/40">—</span>}</div>
         {rows.map(([k, v]) => <div key={k} className="flex justify-between text-sm"><span className="text-white/60">{k}</span><span>{v}</span></div>)}
       </div>
       {canEdit && (
