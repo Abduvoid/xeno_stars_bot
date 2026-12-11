@@ -57,10 +57,19 @@ def credit_sms(amount, last4="1234"):
     # Real SMS from 5800 for an outgoing transfer from the owner's card.
     ("To'lov: UZCARD TO VISA, UZ,10.12.26 15:33,karta ***5939. Miqdor:10000.00 UZS Qoldiq:269080.06 UZS",
      "debit", 10000, "5939"),
+    # Real Uzum Bank app notifications (title + text), 2026-12-11. Balance ("Mavjud") is never the amount.
+    ("Karta to‘ldirildi 1 000 UZS, *3260 karta, ABDUVOID ESHBOYEV. Mavjud: 11 845,74 UZS", "credit", 1000, "3260"),
+    ("O‘tkazma yuborildi 1 000 UZS, *3260 karta, P2P VISAUZUM TO UZCARD. Mavjud: 10 845,74 UZS", "debit", 1000, "3260"),
 ])
 def test_parser(text, direction, amount, last4):
     p = sms.parse(text)
     assert (p.direction, p.amount, p.card_last4) == (direction, amount, last4)
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u202f", "\u2009"])
+def test_unusual_digit_group_spaces(space):
+    p = sms.parse(f"Karta to‘ldirildi 12{space}500 UZS, *3260 karta, X. Mavjud: 1{space}845,74 UZS")
+    assert (p.direction, p.amount, p.card_last4) == ("credit", 12500, "3260")
 
 
 def test_balance_is_never_taken_as_amount():

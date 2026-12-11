@@ -12,15 +12,17 @@ CREDIT_WORDS = (
     "popolnenie", "пополнение", "zachislenie", "зачисление", "postuplenie", "поступление", "perevod na kartu",
     "kirim", "tushum", "tushdi", "kelib tushdi", "o'tkazma keldi", "hisobingizga", "kartangizga", "credit",
     "incoming", "received", "кирим",
+    "karta to'ldirildi",  # Uzum Bank app notification on an incoming transfer: "Karta to'ldirildi 1 000 UZS, *3260 karta, ..."
     "kartaga o'tkazma",  # 5800 (UZCARD) on an incoming transfer: "Kartaga o'tkazma: ... Miqdor:1000.00 UZS"
 )
 DEBIT_WORDS = (
     "spisanie", "списание", "oplata", "оплата", "pokupka", "покупка", "snyatie", "снятие", "chiqim", "yechildi",
     "to'lov qilindi", "debit", "purchase", "payment", "perevod s karty", "чиқим",
+    "o'tkazma yuborildi",  # Uzum Bank app notification on an outgoing transfer: "O'tkazma yuborildi 1 000 UZS, *3260 karta, ..."
     "to'lov:",  # 5800 (UZCARD) on an outgoing payment/transfer: "To'lov: UZCARD TO VISA ... Miqdor:10000.00 UZS"
 )
 # Everything after these words is the remaining balance, never the transfer amount.
-BALANCE_WORDS = ("balans", "баланс", "ostatok", "остаток", "qoldiq", "қолдиқ", "available", "dostupno", "доступно")
+BALANCE_WORDS = ("mavjud", "balans", "баланс", "ostatok", "остаток", "qoldiq", "қолдиқ", "available", "dostupno", "доступно")
 
 _CURRENCY = r"(?:uzs|so['‘’`]?m|sum|сум|сўм)"
 _NUMBER = r"\d{1,3}(?:[  .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
@@ -50,6 +52,7 @@ def _to_int(raw: str) -> int | None:
 
 def parse(text: str) -> ParsedSms:
     text = re.sub(r"[‘’`ʻʼ]", "'", text or "")
+    text = re.sub(r"[\u00a0\u2007\u2009\u202f\u2002-\u200a]", " ", text)  # app notifications group digits with odd spaces
     low = text.lower()
     cut = min((i for i in (low.find(w) for w in BALANCE_WORDS) if i >= 0), default=len(low))
     head = text[:cut]
