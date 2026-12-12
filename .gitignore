@@ -14,3 +14,6 @@ backend/media/
 frontend/.env*.local
 *.tsbuildinfo
 logs/
+secrets/
+*.session
+*.session-journal

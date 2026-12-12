@@ -50,7 +50,7 @@ function Stop-Tree($proc) {
 
 # leftovers of an earlier run (only this project's programs)
 Get-CimInstance Win32_Process | Where-Object {
-  $_.CommandLine -and ($_.CommandLine -match 'manage\.py.+(runserver|run_local_worker)|-m bot\.main|next\\dist\\bin\\next|cloudflared\.exe.+trycloudflare|cloudflared\.exe.+--url')
+  $_.CommandLine -and ($_.CommandLine -match 'manage\.py.+(runserver|run_local_worker|run_cardxabar)|-m bot\.main|next\\dist\\bin\\next|cloudflared\.exe.+trycloudflare|cloudflared\.exe.+--url')
 } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch {} }
 
 # wait for the internet (after boot Wi-Fi can take a while)
@@ -65,6 +65,11 @@ $specs = [ordered]@{
   worker  = @{ file = $py; args = @("manage.py", "run_local_worker"); dir = $backend }
   web     = @{ file = "node.exe"; args = @("node_modules\next\dist\bin\next", "start", "-p", "3000"); dir = $frontend }
   bot     = @{ file = $py; args = @("-m", "bot.main"); dir = $root }
+}
+
+if (Test-Path (Join-Path $root "secrets\cardxabar.session")) {
+  # card notifications from @CardXabarBot (sign in once: manage.py run_cardxabar --login)
+  $specs["cardxabar"] = @{ file = $py; args = @("manage.py", "run_cardxabar"); dir = $backend }
 }
 
 function Start-Svc($name) {
