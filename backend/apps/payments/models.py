@@ -45,6 +45,7 @@ class BankSms(models.Model):
     sender = models.CharField(max_length=64)
     text = models.TextField()
     fingerprint = models.CharField(max_length=64, unique=True)
+    txn_key = models.CharField(max_length=80, null=True, blank=True, unique=True)  # one bank operation, any source
     received_at = models.DateTimeField(auto_now_add=True)
     amount = models.BigIntegerField(null=True, blank=True)
     card_last4 = models.CharField(max_length=4, blank=True)

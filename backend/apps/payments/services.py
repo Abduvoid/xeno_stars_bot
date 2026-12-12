@@ -219,6 +219,7 @@ def ingest_sms(sender: str, text: str, stamp: str = "") -> BankSms | None:
     p = sms_parser.parse(text)
     row = BankSms(sender=sender, text=text, fingerprint=fp, amount=p.amount, card_last4=p.card_last4 or "",
                   direction=p.direction)
+    row.txn_key = p.txn_key()  # unique: the same operation reported by a second source fails to save = duplicate
 
     def finish(status, note="", deposit=None):
         row.status, row.note, row.deposit = status, note[:255], deposit

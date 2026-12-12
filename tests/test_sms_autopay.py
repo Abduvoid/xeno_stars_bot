@@ -218,3 +218,27 @@ def test_admin_gets_a_success_report_with_todays_totals(auto, user, other, card)
     assert "Bugun jami: <b>2 ta · 50 000 so'm" in reports[1].text
     send(credit_sms(b["amount"]), stamp="b")  # the phone re-sends the same SMS: no second report
     assert Notification.objects.filter(kind="deposit_done").count() == 2
+
+
+CARDXABAR = ("\U0001f7e2 Perevod na kartu\n➕ 1 000.00 UZS\n\U0001f4b3 ***5939\n\U0001f4cd UB VISA TO UZCARD, UZ\n"
+             "\U0001f553 12.12.26 13:36\n\U0001f4b5 242 907.06 UZS")
+SAME_AS_SMS = ("Kartaga o'tkazma: UB VISA TO UZCARD, UZ,12.12.26 13:36,karta ***5939. Miqdor:1000.00 UZS "
+               "Qoldiq:242907.06 UZS")
+
+
+def test_cardxabar_message_is_read():
+    p = sms.parse(CARDXABAR)
+    assert (p.direction, p.amount, p.card_last4) == ("credit", 1000, "5939")
+    assert p.txn_key() == sms.parse(SAME_AS_SMS).txn_key() == "credit|5939|1000|242907.06|12.12.26 13:36"
+
+
+def test_one_operation_from_two_sources_is_counted_once(auto, user, other, card, settings):
+    from apps.payments import services
+    from apps.payments.models import BankSms
+    settings.SMS_SENDERS = ["5800", "cardxabar"]
+    first = services.create_deposit(user, card.pk, 10000)
+    assert services.ingest_sms("5800", SAME_AS_SMS.replace("1000.00", "10000.00").replace("5939", first.card.card_number[-4:])).status == "matched"
+    second = services.create_deposit(other, card.pk, 10000)  # a new request for the same amount must not be paid by the echo
+    assert services.ingest_sms("cardxabar", CARDXABAR.replace("1 000.00", "10 000.00").replace("5939", first.card.card_number[-4:])) is None
+    second.refresh_from_db()
+    assert second.status == second.Status.PENDING and BankSms.objects.count() == 1
