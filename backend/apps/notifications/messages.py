@@ -93,12 +93,15 @@ def channel_order_done(o):
             f"{E('profile')} Xaridor: {buyer}\n"
             f"{E('money')} Summa: <b>{uzs(o.total_price)}</b>\n"
             f"{E('fire')} Holat: <b>Muvaffaqiyatli</b>\n\n"
-            f"{E('star')} @xeno_stars_bot orqali bir necha soniyada!")
+            f"{E('star')} @rmr_service_app orqali bir necha soniyada!")
 
 
-def admin_order_manual(o):
+def admin_order_manual(o, reason=""):
+    u = o.user
+    buyer = f"@{escape(u.tg_username)}" if u.tg_username else escape(u.first_name or "Foydalanuvchi")
     return (f"{E('work')} Qo'lda bajarish kerak: {_what(o)} → @{escape(o.recipient_username)} "
-            f"({uzs(o.total_price)}), ID {o.public_id}")
+            f"({uzs(o.total_price)}), ID {o.public_id}\n{E('profile')} Xaridor: {buyer}"
+            + (f"\n{E('warn')} Sabab: {escape(reason)}" if reason else ""))
 def admin_order_alert(o, why): return f"{E('warn')} Buyurtma {o.public_id}: {escape(why)}"
 def admin_sms_review(why, amount):
     return (f"{E('warn')} <b>Bank SMS avtomatik tasdiqlanmadi</b>\nSabab: {escape(why)}\n"

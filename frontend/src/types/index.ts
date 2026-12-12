@@ -29,6 +29,6 @@ export type Stats = {
 };
 export type AdminCard = Omit<Card, "id"> & { id: number; is_active: boolean; priority: number };
 export type StarsPackage = { id: number; quantity: number; is_active: boolean; sort_order: number };
-export type AdminGift = Gift & { supplier: number | null; supplier_ref: string; sort_order: number };
+export type AdminGift = Gift & { supplier: number | null; supplier_ref: string; sort_order: number; star_count: number | null; auto_price: boolean; in_stock: boolean };
 export type Supplier = { id: number; name: string; slug: string; kind: string; is_active: boolean; priority: number; created_at: string; adapter_available: boolean; tx_counts: Record<string, number> };
 export type AuditEntry = { id: number; actor: string; action: string; target_type: string; target_id: string; metadata: Record<string, unknown>; created_at: string };

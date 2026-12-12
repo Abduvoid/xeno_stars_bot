@@ -14,6 +14,7 @@ const FIELDS: [string, string][] = [
   ["stars_unit_price", "1 Stars narxi (so'm)"], ["stars_min_qty", "Stars minimal miqdor"], ["stars_max_qty", "Stars maksimal miqdor"],
   ["premium_1m_price", "Premium 1 oy"], ["premium_3m_price", "Premium 3 oy"], ["premium_6m_price", "Premium 6 oy"], ["premium_12m_price", "Premium 12 oy"],
   ["min_deposit", "Minimal depozit"], ["max_deposit", "Maksimal depozit"], ["supplier_low_balance", "Supplier balansi ogohlantirish chegarasi"],
+  ["nft_fee_percent", "NFT bozor komissiyasi (%)"], ["min_withdrawal", "Minimal pul yechish (so'm)"], ["nft_transfer_stars", "NFT o'tkazish to'lovi (Stars)"], ["gift_markup_percent", "Gift ustamasi (%)"],
 ];
 const num = (raw: string) => { const n = parseAmount(raw); if (n === null) throw new ApiError("bad_number", "Butun musbat son kiriting.", 400); return n; };
 
@@ -102,15 +103,23 @@ function Gifts({ setDialog }: { setDialog: (d: DialogSpec) => void }) {
   const toggle = async (x: AdminGift) => {
     try { await api(`/api/admin/gifts/${x.id}/`, { method: "PATCH", body: { is_available: !x.is_available } }); g.reload(); } catch (e) { toast("err", adminErr(e)); }
   };
+  const auto = async (x: AdminGift) => {
+    try { await api(`/api/admin/gifts/${x.id}/`, { method: "PATCH", body: { auto_price: true } }); g.reload(); } catch (e) { toast("err", adminErr(e)); }
+  };
+  const sync = async () => {
+    try { const r = await api<{ listed: number; created: number }>("/api/admin/gifts/sync/", { method: "POST" }); toast("ok", `Telegram: ${r.listed} ta gift, ${r.created} tasi yangi`); g.reload(); }
+    catch (e) { toast("err", adminErr(e)); }
+  };
   const del = (x: AdminGift) => setDialog({ title: `${x.name}: o'chirish`, text: "Buyurtmasi bor giftni o'chirib bo'lmaydi, uni «mavjud emas» qiling.", confirm: "O'chirish", danger: true,
     run: async () => { await api(`/api/admin/gifts/${x.id}/`, { method: "DELETE" }); g.reload(); } });
   return (
     <section className="glass space-y-3 p-4">
-      <div className="flex items-center justify-between"><h2 className="font-semibold">Gift katalogi</h2><button className="btn-ghost !px-3 !py-1.5 text-sm" onClick={add}><Plus className="h-4 w-4" />Qo&apos;shish</button></div>
+      <div className="flex items-center justify-between"><h2 className="font-semibold">Gift katalogi</h2><button className="btn-ghost ml-auto mr-2 !px-3 !py-1.5 text-sm" onClick={sync}>Telegram&apos;dan yangilash</button><button className="btn-ghost !px-3 !py-1.5 text-sm" onClick={add}><Plus className="h-4 w-4" />Qo&apos;shish</button></div>
       {g.loading && !g.data ? <Skeleton /> : g.error ? <ErrorState text={adminErr(g.error)} onRetry={g.reload} /> : !g.data!.length ? <p className="text-sm text-white/50">Giftlar yo&apos;q</p> :
         <div className="divide-y divide-white/5">{g.data!.map((x) => (
           <div key={x.id} className="flex items-center gap-3 py-2 text-sm">
-            <button className="min-w-0 flex-1 text-left" onClick={() => edit(x)}><p className="truncate">{x.name}</p><p className="text-xs text-white/45">{uzs(x.price)}{x.category ? ` · ${x.category}` : ""}</p></button>
+            <button className="min-w-0 flex-1 text-left" onClick={() => edit(x)}><p className="truncate">{x.name}</p><p className="text-xs text-white/45">{uzs(x.price)}{x.category ? ` · ${x.category}` : ""}{x.star_count ? ` · ${x.auto_price ? "avto narx" : "qo'lda narx"}` : ""}{x.in_stock ? "" : " · Telegram'da yo'q"}</p></button>
+            {x.star_count && !x.auto_price ? <button className="rounded-lg bg-white/10 px-2.5 py-1 text-xs text-white/65" onClick={() => auto(x)}>Avto</button> : null}
             <button className={`rounded-lg px-2.5 py-1 text-xs ${x.is_available ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-white/50"}`} onClick={() => toggle(x)}>{x.is_available ? "Mavjud" : "Yo'q"}</button>
             <button onClick={() => del(x)} aria-label="O'chirish"><Trash2 className="h-4 w-4 text-rose-300" /></button>
           </div>))}</div>}

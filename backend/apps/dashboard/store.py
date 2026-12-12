@@ -6,6 +6,8 @@ KEYS = (
     "stars_unit_price", "stars_min_qty", "stars_max_qty", "min_deposit", "max_deposit",
     "premium_1m_price", "premium_3m_price", "premium_6m_price", "premium_12m_price",
     "supplier_low_balance",
+    "nft_fee_percent", "min_withdrawal", "nft_transfer_stars",
+    "gift_markup_percent",
 )
 DEFAULTS = dict.fromkeys(KEYS)  # kept for callers that iterate keys
 
@@ -33,6 +35,10 @@ def set_int(key, value):
         raise ValueError("value must be a non-negative integer")
     if key == "stars_unit_price" and value == 0:
         raise ValueError("stars_unit_price must be positive")
+    if key == "nft_fee_percent" and value > 99:
+        raise ValueError("nft_fee_percent must be 0..99")
+    if key == "gift_markup_percent" and value > 500:
+        raise ValueError("gift_markup_percent must be 0..500")
     SystemSetting.objects.update_or_create(key=key, defaults={"value": str(value)})
 
 

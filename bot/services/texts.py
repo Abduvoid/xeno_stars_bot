@@ -101,7 +101,7 @@ def card_text(c: dict, amount: int, auto: bool = False) -> str:
 TASHKENT = ZoneInfo("Asia/Tashkent")
 
 
-def payment_text(d: dict) -> str:
+def payment_text(d: dict, then_order: bool = False) -> str:
     """Payment request screen (deposit from the API): number, exact amount, card, deadline."""
     start = datetime.fromisoformat(d["created_at"]).astimezone(TASHKENT)
     end = datetime.fromisoformat(d["expires_at"]).astimezone(TASHKENT)
@@ -116,6 +116,8 @@ def payment_text(d: dict) -> str:
     else:
         exact = ""
         how = "To'lov amalga oshirilgach, quyidagi tugmani bosing. Chek rasmini yuborsangiz, tezroq tasdiqlanadi."
+    if then_order:
+        how = "Pul o'tkazgach, «To'lovni tekshirish» tugmasini bosing — Premium buyurtmangiz rasmiylashtiriladi."
     number = " ".join(d["card_number"][i:i + 4] for i in range(0, len(d["card_number"]), 4))
     return (
         f"{E('ok')} <b>To'lov so'rovi yaratildi!</b>\n\n"
@@ -190,6 +192,24 @@ def order_card(o: dict) -> str:
         tail += f"\n{E('warn')} TON yetarli emas, admin bilan bog'laning."
 
     return f"{head}\n\n{body}{tail}"
+
+
+def premium_admin_message(o: dict) -> str:
+    """Ready-made text that opens in the customer's chat with the admin (they only press send)."""
+    return (f"Assalomu alaykum! Men {o['months']} oylik Telegram Premium sotib oldim.\n"
+            f"Buyurtma: #{str(o['id'])[:8]}\n"
+            f"Premium ulanadigan akkaunt: @{o['recipient_username']}\n"
+            f"To'langan: {uzs(o['total_price'])}")
+
+
+def premium_contact_card(o: dict, admin_username: str) -> str:
+    return (f"{E('ok')} <b>To'lov qabul qilindi!</b>\n\n"
+            f"{E('premium')} <b>Telegram Premium — {o['months']} oy</b>\n"
+            f"<blockquote>{E('user')} Akkaunt: <b>@{escape(o['recipient_username'])}</b>\n"
+            f"{E('money')} To'landi: <b>{uzs(o['total_price'])}</b>\n"
+            f"{E('receipt')} Buyurtma: <code>#{str(o['id'])[:8]}</code></blockquote>\n\n"
+            f"Premium'ni ulash uchun admin bilan bog'laning: <b>@{escape(admin_username)}</b>\n"
+            f"Pastdagi tugmani bosing — xabar tayyor yozilgan, faqat yuborasiz.")
 
 
 MEDALS = {1: "gold", 2: "silver", 3: "bronze"}

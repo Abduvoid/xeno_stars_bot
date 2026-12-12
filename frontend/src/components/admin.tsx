@@ -4,6 +4,7 @@ import { Search, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { api, ApiError, ERR_UZ } from "@/services/api";
 import type { AdminOrder, Paged } from "@/types";
@@ -14,7 +15,7 @@ export const adminErr = (e: unknown) =>
 
 const TABS: { href: string; label: string; superOnly?: boolean }[] = [
   { href: "/admin", label: "Statistika" }, { href: "/admin/deposits", label: "Depozitlar" },
-  { href: "/admin/orders", label: "Buyurtmalar" }, { href: "/admin/users", label: "Foydalanuvchilar" },
+  { href: "/admin/orders", label: "Buyurtmalar" }, { href: "/admin/market", label: "NFT bozor", superOnly: true }, { href: "/admin/users", label: "Foydalanuvchilar" },
   { href: "/admin/prices", label: "Narxlar", superOnly: true }, { href: "/admin/cards", label: "Kartalar", superOnly: true },
   { href: "/admin/suppliers", label: "Supplierlar", superOnly: true }, { href: "/admin/audit", label: "Audit", superOnly: true },
 ];
@@ -119,7 +120,8 @@ export function ActionDialog({ spec, onClose }: { spec: DialogSpec | null; onClo
   const [err, setErr] = useState("");
   useEffect(() => { setValues({}); setErr(""); setBusy(false); }, [spec]);
   const missing = spec?.fields?.some((f) => f.required && !values[f.name]?.trim());
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <AnimatePresence>
       {spec && (
         <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !busy && onClose()}>
@@ -144,7 +146,8 @@ export function ActionDialog({ spec, onClose }: { spec: DialogSpec | null; onClo
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

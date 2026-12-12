@@ -30,7 +30,7 @@ ALLOWED_HOSTS = [h for h in env("DJANGO_ALLOWED_HOSTS", "localhost").split(",") 
 
 LOCAL_APPS = [
     "apps.users", "apps.wallet", "apps.payments", "apps.cards", "apps.stars",
-    "apps.gifts", "apps.premium", "apps.orders", "apps.leaderboard",
+    "apps.gifts", "apps.premium", "apps.orders", "apps.leaderboard", "apps.market",
     "apps.support", "apps.notifications", "apps.suppliers", "apps.dashboard",
 ]
 INSTALLED_APPS = [

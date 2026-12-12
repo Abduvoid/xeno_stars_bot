@@ -7,12 +7,14 @@ from django.conf import settings
 from .manual import ManualSupplier
 from .models import Supplier
 from .fragment_uz import FragmentUzSupplier
+from .telegram_gift import TelegramGiftSupplier
 from .tgsuperstars import TgSuperstarsSupplier
 
 log = logging.getLogger(__name__)
 
 # kind -> callable returning a SupplierService.
-ADAPTERS: dict = {"tgsuperstars": TgSuperstarsSupplier, "fragment_uz": FragmentUzSupplier}
+ADAPTERS: dict = {"tgsuperstars": TgSuperstarsSupplier, "fragment_uz": FragmentUzSupplier,
+                  "telegram_gift": TelegramGiftSupplier}
 
 
 def _manual_row():
@@ -32,8 +34,14 @@ def get_supplier(order):
     """(Supplier row, SupplierService). Unknown/unconfigured kinds degrade to Manual, loudly."""
     _ensure_configured_rows()
     row = order.gift.supplier if order.gift_id and order.gift.supplier_id else None
-    if row is None or not row.is_active:
-        row = Supplier.objects.filter(is_active=True).first() or _manual_row()
+    if row is None and order.gift_id and order.gift.star_count and order.gift.supplier_ref:
+        # One of Telegram's own gifts: the bot sends it itself. Switching this row off makes them manual.
+        row, _ = Supplier.objects.get_or_create(slug="telegram-gifts", defaults={
+            "name": "Telegram Gift (bot)", "kind": "telegram_gift", "priority": 1000})
+        if not row.is_active:
+            row = _manual_row()
+    if row is None or not row.is_active:  # the gift sender cannot deliver anything else
+        row = Supplier.objects.filter(is_active=True).exclude(kind="telegram_gift").first() or _manual_row()
     if row.kind == "manual":
         return row, ManualSupplier()
     factory = ADAPTERS.get(row.kind)

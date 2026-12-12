@@ -181,7 +181,7 @@ def test_supplier_kinds_without_adapter_are_refused(superadmin):
     c = client_for(superadmin)
     r = c.post("/api/admin/suppliers/", {"name": "X", "slug": "x", "kind": "fragment"}, format="json")
     assert r.status_code == 400 and not Supplier.objects.filter(slug="x").exists()
-    assert sorted(c.get("/api/admin/suppliers/").json()["kinds"]) == ["fragment_uz", "manual", "tgsuperstars"]
+    assert sorted(c.get("/api/admin/suppliers/").json()["kinds"]) == ["fragment_uz", "manual", "telegram_gift", "tgsuperstars"]
 
 
 def test_supplier_create_manual_and_disable(superadmin):
@@ -252,4 +252,4 @@ def test_profile_exposes_superuser_flag(superadmin):
 
 
 def test_only_documented_real_adapters_are_registered_in_production_code():
-    assert set(registry.ADAPTERS) == {"tgsuperstars", "fragment_uz"}
+    assert set(registry.ADAPTERS) == {"tgsuperstars", "fragment_uz", "telegram_gift"}

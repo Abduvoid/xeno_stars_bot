@@ -12,7 +12,7 @@ import { api, ApiError } from "@/services/api";
 import { dateTime, uzs } from "@/services/format";
 import type { AdminUser, AdminUserDetail } from "@/types";
 
-const TX: Record<string, string> = { deposit: "Depozit", purchase: "Xarid", refund: "Qaytarish", adjustment: "Tuzatish" };
+const TX: Record<string, string> = { deposit: "Depozit", purchase: "Xarid", refund: "Qaytarish", adjustment: "Tuzatish", sale: "NFT sotuvi", withdrawal: "Pul yechish" };
 
 /** Signed integer UZS: "-15 000" or "25000". Anything else (decimals, letters) is rejected. */
 function parseSigned(raw: string): number | null {

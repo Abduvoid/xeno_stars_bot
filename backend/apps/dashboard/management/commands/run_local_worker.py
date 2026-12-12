@@ -13,6 +13,7 @@ from django.db import close_old_connections
 from apps.notifications import services as notifications
 from apps.payments import services as payments
 from apps.orders import services as orders
+from apps.gifts import catalog as gifts
 from apps.suppliers import callbacks
 
 log = logging.getLogger("starly.local_worker")
@@ -26,7 +27,7 @@ class Command(BaseCommand):
         parser.add_argument("--once", action="store_true", help="run one sweep and exit")
 
     def handle(self, *args, interval, once, **opts):
-        last_balance = 0.0
+        last_balance = last_gifts = 0.0
         self.stdout.write(f"local worker: sweeping every {interval}s")
         while True:
             close_old_connections()
@@ -44,6 +45,12 @@ class Command(BaseCommand):
                     callbacks.check_balances()
                 except Exception:
                     log.exception("balance check failed")
+            if not once and time.monotonic() - last_gifts > 3600:
+                last_gifts = time.monotonic()
+                try:
+                    gifts.sync()
+                except Exception:
+                    log.warning("gift sync failed", exc_info=True)
             if once:
                 return
             time.sleep(interval)

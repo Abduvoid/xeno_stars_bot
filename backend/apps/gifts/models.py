@@ -12,6 +12,11 @@ class Gift(models.Model):
     supplier_ref = models.CharField(max_length=64, blank=True)
     sort_order = models.PositiveIntegerField(default=100)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Filled by catalog.sync() for Telegram's own gifts (supplier_ref is then Telegram's gift id).
+    star_count = models.PositiveIntegerField(null=True, blank=True)
+    thumb_file_id = models.CharField(max_length=256, blank=True)
+    auto_price = models.BooleanField(default=False)  # price follows the Stars rate + gift_markup_percent
+    in_stock = models.BooleanField(default=True)     # False once Telegram stops selling it
 
     class Meta:
         ordering = ["sort_order", "id"]

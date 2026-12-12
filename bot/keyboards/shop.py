@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from aiogram.types import InlineKeyboardMarkup as M
 
 from bot.services.texts import uzs
@@ -45,10 +47,21 @@ def back_to_flow_kb() -> M:
     return M(inline_keyboard=[_back("flow:back")])
 
 
-def confirm_kb(enough: bool) -> M:
-    first = T.btn("ok", "Tasdiqlash", "success", callback_data="order:yes") if enough else \
-        T.btn("topup", "Balans to'ldirish", "success", callback_data="topup")
+def confirm_kb(enough: bool, pay_now: bool = False) -> M:
+    if enough:
+        first = T.btn("ok", "Tasdiqlash", "success", callback_data="order:yes")
+    elif pay_now:
+        first = T.btn("card", "To'lov qilish", "success", callback_data="paynow")
+    else:
+        first = T.btn("topup", "Balans to'ldirish", "success", callback_data="topup")
     return M(inline_keyboard=[[first, T.btn("cancel", "Bekor qilish", "danger", callback_data="cancel")]])
+
+
+def contact_admin_kb(admin_username: str, message: str) -> M:
+    url = f"https://t.me/{admin_username.lstrip('@')}?text={quote(message)}"
+    return M(inline_keyboard=[[T.btn("user", "Admin bilan bog'lanish", "success", url=url)],
+                              [T.btn("orders", "Buyurtmalarim", callback_data="orders"),
+                               T.btn("home", "Bosh menyu", "primary", callback_data="home")]])
 
 
 def after_order_kb() -> M:

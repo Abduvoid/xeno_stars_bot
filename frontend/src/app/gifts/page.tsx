@@ -31,7 +31,8 @@ export default function GiftsPage() {
       <div className="enter enter-1"><RecipientStep onConfirm={setTo} onReset={() => { setTo(null); setSel(null); }} /></div>
 
       <div className="enter enter-2 relative"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" /><input className="input !pl-10" placeholder="Gift qidirish" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      {list.data && list.data.categories.length > 0 && (
+      <p className="px-1 text-[12.5px] text-white/45">Gift darhol borishi uchun qabul qiluvchi botga /start bosgan bo&apos;lsin. Aks holda admin qo&apos;lda yuboradi.</p>
+      {list.data && list.data.categories.length > 1 && (
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
           {["", ...list.data.categories].map((c) => (
             <button key={c || "all"} onClick={() => { tap(); setCat(c); }}

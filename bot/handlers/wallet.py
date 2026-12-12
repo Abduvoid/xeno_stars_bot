@@ -6,6 +6,7 @@ from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
+from bot.handlers.shop import place_order_now
 from bot.keyboards import main as kb
 from bot.services import texts
 from bot.services.api import ApiError
@@ -109,6 +110,10 @@ def setup(cfg, api):
                                   show_alert=True)
         if st == "under_review":
             return await c.answer("To'lov tekshirilmoqda. Tasdiqlangach xabar keladi.", show_alert=True)
+        if st == "approved":
+            data = await state.get_data()
+            if str(data.get("then_order")) == dep_id:  # paid from a Premium order screen: place the order now
+                return await place_order_now(api, c, state)
         await c.answer()
         await state.clear()
         if st == "approved":

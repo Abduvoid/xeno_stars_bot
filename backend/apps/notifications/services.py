@@ -10,6 +10,7 @@ from .models import Notification
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 8
+CLAIM = timedelta(minutes=2)  # if the sender dies mid-way, the message is retried after this
 
 
 def _create(chat_id, kind, text, user=None):
@@ -44,26 +45,27 @@ def notify_channel(kind, text):
 
 
 def deliver(notification_id) -> str:
-    with transaction.atomic():
-        n = Notification.objects.select_for_update().filter(pk=notification_id).first()
-        if n is None or n.status != Notification.Status.PENDING:
-            return "skipped"
-        if n.next_attempt_at and n.next_attempt_at > timezone.now():
-            return "not_due"
-        try:
-            telegram.send_message(n.chat_id, n.text)
-        except telegram.TelegramError as e:
-            n.attempts += 1
-            n.last_error = str(e)[:255]
-            if e.permanent or n.attempts >= MAX_ATTEMPTS:
-                n.status = Notification.Status.FAILED
-            else:
-                n.next_attempt_at = timezone.now() + timedelta(seconds=e.retry_after or min(30 * 2 ** n.attempts, 3600))
-            n.save()
-            return n.status
-        n.status, n.sent_at = Notification.Status.SENT, timezone.now()
+    # Claim the row with one conditional UPDATE before sending. The web process and the worker can both pick up the
+    # same message, and SQLite ignores select_for_update, so a plain "read, send, save" sent it twice.
+    now = timezone.now()
+    pending = Notification.objects.filter(pk=notification_id, status=Notification.Status.PENDING)
+    if not pending.exclude(next_attempt_at__gt=now).update(next_attempt_at=now + CLAIM):
+        return "not_due" if pending.exists() else "skipped"
+    n = Notification.objects.get(pk=notification_id)
+    try:
+        telegram.send_message(n.chat_id, n.text)
+    except telegram.TelegramError as e:
+        n.attempts += 1
+        n.last_error = str(e)[:255]
+        if e.permanent or n.attempts >= MAX_ATTEMPTS:
+            n.status = Notification.Status.FAILED
+        else:
+            n.next_attempt_at = timezone.now() + timedelta(seconds=e.retry_after or min(30 * 2 ** n.attempts, 3600))
         n.save()
-        return "sent"
+        return n.status
+    n.status, n.sent_at = Notification.Status.SENT, timezone.now()
+    n.save()
+    return "sent"
 
 
 def sweep():

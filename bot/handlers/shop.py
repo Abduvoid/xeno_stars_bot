@@ -15,6 +15,7 @@ from bot.services.api import ApiError
 from bot.services.theme import E
 from bot.services.ui import show
 from bot.states.shop import Shop
+from bot.states.topup import TopUp
 
 log = logging.getLogger(__name__)
 router = Router(name="shop")
@@ -22,6 +23,48 @@ router = Router(name="shop")
 FLOW = {"stars": ("star", "Stars xarid qilish", "Stars yuborilishi kerak bo'lgan"),
         "gift": ("gift", "Gift yuborish", "Gift yuborilishi kerak bo'lgan"),
         "premium": ("premium", "Telegram Premium", "Premium ulanishi kerak bo'lgan")}
+
+
+def _direct_pay(d: dict) -> bool:
+    """1-month Premium is paid straight from the order screen (the admin connects it by hand)."""
+    return d.get("flow") == "premium" and d.get("months") == 1
+
+
+async def place_order_now(api, c: CallbackQuery, state: FSMContext):
+    d = await state.get_data()
+    if d.get("placing"):
+        return await c.answer("Kuting…")
+    await state.update_data(placing=True)
+    body = {"recipient_username": d["username"], "idempotency_key": d["idem"],
+            "confirm_unverified": d.get("unverified", False)}
+    try:
+        if d["flow"] == "stars":
+            o = await api.call(c.from_user, "POST", "/api/stars/orders/", json={**body, "quantity": d["qty"]})
+        elif d["flow"] == "premium":
+            o = await api.call(c.from_user, "POST", "/api/premium/orders/", json={**body, "months": d["months"]})
+        else:
+            o = await api.call(c.from_user, "POST", "/api/gifts/orders/", json={**body, "gift_id": d["gift_id"]})
+    except ApiError as e:
+        await state.update_data(placing=False)
+        await state.set_state(Shop.confirm)
+        await c.answer()
+        return await show(c, texts.error_text(e.code),
+                          skb.confirm_kb(e.code != "insufficient_funds", _direct_pay(d)))
+    await state.clear()
+    await c.answer("Buyurtma qabul qilindi!")
+    if _direct_pay(d):
+        try:
+            admin = (await api.public_settings())["admin_username"]
+        except ApiError:
+            admin = ""  # the order exists either way: fall through to the ordinary order card
+        if admin:
+            return await show(c, texts.premium_contact_card(o, admin),
+                              skb.contact_admin_kb(admin, texts.premium_admin_message(o)))
+    sent = await show(c, texts.order_card(o), skb.after_order_kb())
+    if o["status"] == "processing" and sent is not None:
+        task = asyncio.create_task(follow_order(api, c.from_user, sent, o))
+        _following.add(task)
+        task.add_done_callback(_following.discard)
 
 
 def setup(cfg, api):
@@ -95,7 +138,9 @@ def setup(cfg, api):
                     await state.clear()
                     return await show(event, f"{E('gift')} Hozircha mavjud giftlar yo'q.", kb.back_kb())
                 await state.set_state(Shop.gift)
-                return await show(event, f"{E('gift')} <b>Gift tanlang</b>\n\n{E('user')} Qabul qiluvchi: <b>@{to}</b>",
+                return await show(event, f"{E('gift')} <b>Gift tanlang</b>\n\n{E('user')} Qabul qiluvchi: <b>@{to}</b>\n"
+                                         f"<blockquote>{E('warn')} Gift darhol borishi uchun qabul qiluvchi botga /start bosgan bo'lsin."
+                                         " Aks holda admin qo'lda yuboradi.</blockquote>",
                                   skb.gifts_kb(g["gifts"]))
             p = await api.call(event.from_user, "GET", "/api/premium/")
             await state.set_state(Shop.months)
@@ -121,7 +166,8 @@ def setup(cfg, api):
                           (E("money"), "Narxi", texts.uzs(total)), (E("wallet"), "Balansingiz", texts.uzs(w["balance"]))])
         tail = (f"{E('ok')} To'lovdan keyin qoladi: <b>{texts.uzs(w['balance'] - total)}</b>" if enough else
                 f"{E('warn')} <b>Balans yetarli emas.</b> Yana <b>{texts.uzs(total - w['balance'])}</b> qo'shishingiz kerak.")
-        await show(event, f"{E('receipt')} <b>Buyurtmani tasdiqlang</b>\n\n{body}\n\n{tail}", skb.confirm_kb(enough))
+        await show(event, f"{E('receipt')} <b>Buyurtmani tasdiqlang</b>\n\n{body}\n\n{tail}",
+                   skb.confirm_kb(enough, _direct_pay(d)))
 
     async def stars_confirm(event, state, qty):
         d = await state.get_data()
@@ -187,30 +233,29 @@ def setup(cfg, api):
 
     @router.callback_query(Shop.confirm, F.data == "order:yes")
     async def place_order(c: CallbackQuery, state: FSMContext):
+        await place_order_now(api, c, state)
+
+    @router.callback_query(Shop.confirm, F.data == "paynow")
+    async def pay_now(c: CallbackQuery, state: FSMContext):
+        """Open a payment request for what is missing; «To'lovni tekshirish» then places the order."""
+        await c.answer()
         d = await state.get_data()
-        if d.get("placing"):
-            return await c.answer("Kuting…")
-        await state.update_data(placing=True)
-        body = {"recipient_username": d["username"], "idempotency_key": d["idem"],
-                "confirm_unverified": d.get("unverified", False)}
         try:
-            if d["flow"] == "stars":
-                o = await api.call(c.from_user, "POST", "/api/stars/orders/", json={**body, "quantity": d["qty"]})
-            elif d["flow"] == "premium":
-                o = await api.call(c.from_user, "POST", "/api/premium/orders/", json={**body, "months": d["months"]})
-            else:
-                o = await api.call(c.from_user, "POST", "/api/gifts/orders/", json={**body, "gift_id": d["gift_id"]})
+            s = await api.public_settings()
+            w = await api.call(c.from_user, "GET", "/api/wallet/")
+            amount = max(d["total"] - w["balance"], s["min_deposit"])
+            cards = [x for x in await api.call(c.from_user, "GET", "/api/cards/")
+                     if (not x["min_payment"] or amount >= x["min_payment"])
+                     and (not x["max_payment"] or amount <= x["max_payment"])]
+            if not cards:
+                return await show(c, f"{E('warn')} Hozircha faol karta yo'q. Admin bilan bog'laning.", kb.back_kb())
+            dep = await api.call(c.from_user, "POST", "/api/wallet/topup/",
+                                 json={"card_id": cards[0]["id"], "amount": amount})
         except ApiError as e:
-            await state.update_data(placing=False)
-            await c.answer()
-            return await show(c, texts.error_text(e.code), skb.confirm_kb(e.code != "insufficient_funds"))
-        await state.clear()
-        await c.answer("Buyurtma qabul qilindi!")
-        sent = await show(c, texts.order_card(o), skb.after_order_kb())
-        if o["status"] == "processing" and sent is not None:
-            task = asyncio.create_task(follow_order(api, c.from_user, sent, o))
-            _following.add(task)
-            task.add_done_callback(_following.discard)
+            return await show(c, texts.error_text(e.code), kb.back_kb())
+        await state.update_data(then_order=dep["id"], deposit_id=dep["id"], card=cards[0], amount=dep["amount"])
+        await state.set_state(TopUp.receipt)
+        await show(c, texts.payment_text(dep, then_order=True), kb.pay_kb(dep["id"]))
 
     return router
 

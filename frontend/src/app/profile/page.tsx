@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { StarArt } from "@/components/Art";
 import { Ico } from "@/components/TgEmoji";
 import { Avatar, CopyButton } from "@/components/ui";
+import { MyNfts } from "@/features/market/MyNfts";
+import { Winter } from "@/features/market/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
@@ -56,6 +58,14 @@ export default function ProfilePage() {
             <p className="flex items-center justify-center gap-1 font-display text-[16px] font-bold">{k === "Stars" && <StarArt size={14} />}{v}</p>
             <p className="mt-0.5 text-[11px] text-white/45">{k}</p></div>))}
       </div>
+
+      <Winter>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-[16px] font-bold">Mening NFT&apos;larim</h2>
+          <Link href="/market" className="rounded-full bg-sky-300 px-3.5 py-1.5 text-[12.5px] font-bold text-slate-900">NFT bozor</Link>
+        </div>
+        <MyNfts />
+      </Winter>
 
       <div className="card enter enter-3 divide-y divide-white/[.05] overflow-hidden">
         <Item href="/orders" title="Buyurtmalarim" sub="Barcha xaridlar tarixi" icon={<Ico slot="orders" size={22} fallback={<ReceiptText className="h-5 w-5 text-sky-300" />} />} />

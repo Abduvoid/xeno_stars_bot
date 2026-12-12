@@ -33,6 +33,7 @@ class SupplierRequest:
     gift_ref: str = ""
     months: int | None = None
     external_id: str = ""  # the supplier's own order id, once known
+    star_count: int | None = None  # Telegram gifts only
 
 
 @dataclass

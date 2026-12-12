@@ -12,6 +12,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.dashboard import store
+from apps.gifts import catalog
 from apps.gifts.models import Gift
 from apps.notifications import messages as msg
 from apps.notifications.services import notify_admin, notify_channel, notify_user
@@ -86,9 +87,11 @@ def create_order(user, kind, recipient_raw, idempotency_key, quantity=None, gift
         total = unit
     else:
         gift = Gift.objects.select_related("supplier").filter(pk=gift_id).first()
-        if gift is None or not gift.is_available:
+        if gift is None or not gift.is_available or not gift.in_stock:
             raise ServiceError("Gift is not available", "gift_unavailable", 409)
-        unit = total = gift.price
+        unit = total = catalog.price_of(gift)
+        if total is None:
+            raise ServiceError("Gift price is not configured", "price_not_configured", 409)
 
     rec = validate_recipient(username, confirm_unverified)  # network call: outside the DB transaction
     try:
@@ -124,13 +127,16 @@ def _claim(order_id):
         if (st.lease_until and st.lease_until > now) or (st.next_attempt_at and st.next_attempt_at > now):
             return None
         was_submitted = st.submitted_at is not None
-        st.lease_until = now + LEASE
+        st.lease_until_before, st.lease_until = st.lease_until, now + LEASE
         if not was_submitted:
             st.submitted_at = now  # recorded BEFORE the call: if the outcome is unknown, check() first next time
-        st.save()
+        # Conditional write: SQLite ignores select_for_update, and a gift sent twice is paid twice.
+        if not STx.objects.filter(pk=st.pk, lease_until=st.lease_until_before).update(
+                lease_until=st.lease_until, submitted_at=st.submitted_at):
+            return None
         req = SupplierRequest(request_id=str(o.public_id), kind=o.kind, recipient_username=o.recipient_username,
                               quantity=o.quantity, months=o.months, gift_ref=o.gift.supplier_ref if o.gift_id else "",
-                              external_id=st.external_id)
+                              external_id=st.external_id, star_count=o.gift.star_count if o.gift_id else None)
         return o.pk, st.pk, impl, req, was_submitted
 
 
@@ -205,9 +211,13 @@ def _apply(oid, stid, res: SupplierResult):
             return "failed"
         if res.state == "manual":
             st.status, o.status, o.supplier = STx.Status.MANUAL, S.MANUAL_PROCESSING, st.supplier
+            if res.raw.get("not_sent"):
+                st.submitted_at = None  # nothing left our side, so «requeue» may try again
+            st.last_error = res.message[:255]
             st.save(); o.save()
-            notify_user(o.user, "order_manual", msg.order_manual(o))
-            notify_admin("order_manual", msg.admin_order_manual(o))
+            if not (o.kind == Order.Kind.PREMIUM and o.months == 1):  # the buyer already has the "contact admin" card
+                notify_user(o.user, "order_manual", msg.order_manual(o))
+            notify_admin("order_manual", msg.admin_order_manual(o, res.message))
             return "manual"
         st.status = STx.Status.PENDING  # pending / anything unverified never completes
         if timezone.now() - o.created_at > PENDING_TIMEOUT:

@@ -26,6 +26,6 @@ export function openLink(url: string) {
   const w = tg();
   if (url.startsWith("https://t.me/") && w?.openTelegramLink) w.openTelegramLink(url); else window.open(url, "_blank");
 }
-export function openSupport(username: string) {
-  openLink(`https://t.me/${username.replace(/^@/, "")}`);
+export function openSupport(username: string, message?: string) {
+  openLink(`https://t.me/${username.replace(/^@/, "")}${message ? `?text=${encodeURIComponent(message)}` : ""}`);
 }

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/services/api";
 import { uzs } from "@/services/format";
-import { haptic } from "@/services/telegram";
-import type { Order } from "@/types";
+import { haptic, openSupport } from "@/services/telegram";
+import type { Order, PublicSettings } from "@/types";
 
 export const orderTitle = (o: Order) => (o.kind === "stars" ? `${o.quantity} Stars` : o.kind === "premium" ? `Premium ${o.months} oy` : o.gift_name || "Gift");
 
@@ -27,6 +27,13 @@ export function OrderDone({ order }: { order: Order }) {
     }, 3000);
     return () => { live = false; clearInterval(t); };
   }, [o.id, o.status]);
+
+  // 1-month Premium is connected by the admin: offer the chat with a ready-made message.
+  const contact = o.kind === "premium" && o.months === 1 && (o.status === "processing" || o.status === "manual_processing");
+  const [admin, setAdmin] = useState("");
+  useEffect(() => {
+    if (contact) api<PublicSettings>("/api/public/settings/", { auth: false }).then((s) => setAdmin(s.admin_username)).catch(() => {});
+  }, [contact]);
 
   const done = o.status === "completed", failed = o.status === "failed", manual = o.status === "manual_processing";
   const tone = done ? "#34D399" : failed ? "#FB7185" : manual ? "#FBBF24" : "#F5C451";
@@ -50,6 +57,11 @@ export function OrderDone({ order }: { order: Order }) {
         <Row k="Qabul qiluvchi" v={`@${o.recipient_username}`} />
         <Row k="To'landi" v={uzs(o.total_price)} strong />
       </div>
+      {contact && admin && (
+        <button className="btn-primary w-full" onClick={() => openSupport(admin, `Assalomu alaykum! Men ${o.months} oylik Telegram Premium sotib oldim.\nBuyurtma: #${o.id.slice(0, 8)}\nPremium ulanadigan akkaunt: @${o.recipient_username}\nTo'langan: ${uzs(o.total_price)}`)}>
+          Admin bilan bog&apos;lanish
+        </button>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Link href="/orders" className="btn-ghost">Buyurtmalarim</Link>
         <Link href="/" className="btn-primary">Asosiy</Link>

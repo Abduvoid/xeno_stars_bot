@@ -34,6 +34,8 @@ class WalletTransaction(models.Model):
         PURCHASE = "purchase"
         REFUND = "refund"
         ADJUSTMENT = "adjustment"
+        SALE = "sale"              # NFT marketplace earnings
+        WITHDRAWAL = "withdrawal"  # earnings paid to a card (positive = a rejected request given back)
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     wallet = models.ForeignKey(Wallet, on_delete=models.PROTECT, related_name="transactions")

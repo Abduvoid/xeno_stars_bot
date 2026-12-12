@@ -6,7 +6,7 @@ from aiogram import Bot, F, Router
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, LabeledPrice, Message, PreCheckoutQuery
 
 from bot.keyboards.main import webapp_info
 
@@ -35,6 +35,13 @@ def _parse_amount(raw: str) -> int | None:
         return None
     n = int(s)
     return (-n if neg else n) if 0 < n <= MAX_ADJUST else None
+
+
+class StarsTopUp(StatesGroup):
+    amount = State()  # how many Stars the admin moves onto the bot
+
+
+BOT_STARS = "botstars"  # invoice payload: the admin funding the bot's own balance (used by sendGift)
 
 
 class ThemeSet(StatesGroup):
@@ -115,7 +122,39 @@ def setup(cfg, api):
                        "va statistika.\n\nBot emoji'lari: /theme",
                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                            [theme.btn("work", "Admin panelni ochish", "primary", web_app=wa)],
-                           [theme.btn("money", "Pul qo'shish", "success", callback_data="adm:add")]]))
+                           [theme.btn("money", "Pul qo'shish", "success", callback_data="adm:add")],
+                           [theme.btn("star", "Botga Stars qo'shish", callback_data="adm:stars")]]))
+
+    # ------------------------------------------------------------------ the bot's own Stars (gifts are paid from them)
+    @router.callback_query(F.data == "adm:stars", is_admin)
+    async def stars_start(c: CallbackQuery, state: FSMContext, bot: Bot):
+        await c.answer()
+        await state.clear()
+        await state.set_state(StarsTopUp.amount)
+        have = (await bot.get_my_star_balance()).amount
+        await c.message.answer(f"{E('star')} Botdagi Stars: <b>{have}</b>\n\nQancha qo'shamiz? Sonini yuboring "
+                               "(masalan <code>100</code>). Stars sizning Telegram hisobingizdan yechiladi.",
+                               reply_markup=_cancel_kb())
+
+    @router.message(StateFilter(StarsTopUp.amount), is_admin)
+    async def stars_invoice(m: Message, state: FSMContext, bot: Bot):
+        n = _parse_amount(m.text)
+        if n is None or not 1 <= n <= 10_000:
+            return await m.answer("1 dan 10000 gacha son yuboring.", reply_markup=_cancel_kb())
+        await state.clear()
+        await bot.send_invoice(m.chat.id, title="Bot balansi", description=f"Gift yuborish uchun {n} Stars",
+                               payload=BOT_STARS, currency="XTR", prices=[LabeledPrice(label="Stars", amount=n)])
+
+    @router.pre_checkout_query(F.invoice_payload == BOT_STARS)
+    async def stars_checkout(q: PreCheckoutQuery):
+        ok = q.from_user.id == cfg.admin_id
+        await q.answer(ok=ok, error_message=None if ok else "Ruxsat yo'q")
+
+    @router.message(F.successful_payment.invoice_payload == BOT_STARS)
+    async def stars_paid(m: Message, bot: Bot):
+        have = (await bot.get_my_star_balance()).amount
+        await m.answer(f"{E('ok')} Botga <b>{m.successful_payment.total_amount}</b> Stars qo'shildi. "
+                       f"Hozir botda: <b>{have}</b>")
 
     # ------------------------------------------------------------------ manual balance top-up by Telegram ID
     def _cancel_kb():
