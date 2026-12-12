@@ -30,7 +30,7 @@ export default function PremiumPage() {
 
   return (
     <div className="space-y-3.5">
-      <div className="card shine enter relative overflow-hidden p-4" style={{ background: "radial-gradient(120% 160% at 100% 0%, rgba(139,92,246,.30) 0%, #131318 58%)" }}>
+      <div className="card shine enter relative overflow-hidden p-4" style={{ background: "radial-gradient(120% 160% at 100% 0%, rgba(139,92,246,.30) 0%, #101B30 58%)" }}>
         <div className="relative z-[2] flex items-center gap-4">
           <Ico slot="premium" size={58} fallback={<PremiumArt size={58} className="float" />} />
           <div><h1 className="font-display text-[20px] font-bold leading-tight">Telegram <span className="violet-text">Premium</span></h1>

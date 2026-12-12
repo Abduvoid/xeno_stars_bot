@@ -30,7 +30,7 @@ export default function StarsPage() {
     <div className="space-y-3.5">
       {/* header card */}
       <div className="card shine enter relative flex items-center gap-4 overflow-hidden p-4"
-        style={{ background: "radial-gradient(120% 160% at 100% 0%, rgba(245,196,81,.16) 0%, #131318 55%)" }}>
+        style={{ background: "radial-gradient(120% 160% at 100% 0%, rgba(245,196,81,.16) 0%, #101B30 55%)" }}>
         <Ico slot="star" size={58} fallback={<StarArt size={58} className="float" />} />
         <div className="relative z-[2]">
           <h1 className="font-display text-[20px] font-bold leading-tight">Telegram Stars</h1>

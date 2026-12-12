@@ -23,7 +23,7 @@ export default function GiftsPage() {
 
   return (
     <div className="space-y-3.5">
-      <div className="card shine enter relative flex items-center gap-4 overflow-hidden p-4" style={{ background: "radial-gradient(120% 160% at 100% 0%, rgba(96,165,250,.20) 0%, #131318 55%)" }}>
+      <div className="card shine enter relative flex items-center gap-4 overflow-hidden p-4" style={{ background: "radial-gradient(120% 160% at 100% 0%, rgba(96,165,250,.20) 0%, #101B30 55%)" }}>
         <Ico slot="gift" size={58} fallback={<GiftArt size={58} className="float" />} />
         <div className="relative z-[2]"><h1 className="font-display text-[20px] font-bold leading-tight">Telegram Gift</h1><p className="mt-0.5 text-[13px] text-white/55">Yaqinlaringizni xursand qiling</p></div>
       </div>

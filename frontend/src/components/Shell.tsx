@@ -3,6 +3,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Logo } from "@/components/Art";
 import { BottomNav } from "@/components/BottomNav";
+import { Scenery } from "@/components/Scenery";
+import { Snow } from "@/components/Snow";
 import { EmojiThemeProvider } from "@/components/TgEmoji";
 import { ErrorState, StarLoader } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
@@ -41,6 +43,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   return (
     <AuthProvider><ToastProvider><EmojiThemeProvider>
+      <Scenery />
+      <Snow />
       <Gate>
         <NativeBack />
         {/* key=path replays the light enter animation on navigation */}

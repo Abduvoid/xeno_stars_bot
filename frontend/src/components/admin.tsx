@@ -124,7 +124,7 @@ export function ActionDialog({ spec, onClose }: { spec: DialogSpec | null; onClo
   return createPortal(
     <AnimatePresence>
       {spec && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !busy && onClose()}>
+        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !busy && onClose()}>
           <motion.div className="glass w-full max-w-md space-y-3 rounded-b-none bg-navy-900/95 p-5 sm:rounded-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
             initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} onClick={(e) => e.stopPropagation()}>
             <p className="font-display text-lg font-bold">{spec.title}</p>

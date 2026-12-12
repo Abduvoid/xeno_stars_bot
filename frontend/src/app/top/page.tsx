@@ -33,7 +33,7 @@ export default function TopPage() {
   const meOutside = b.data?.me && !b.data.top.some((r) => r.me) ? b.data.me : null;
   return (
     <div className="space-y-3">
-      <div className="card shine enter relative flex items-center gap-4 overflow-hidden p-4" style={{ background: "radial-gradient(120% 160% at 100% 0%, rgba(245,196,81,.18) 0%, #131318 55%)" }}>
+      <div className="card shine enter relative flex items-center gap-4 overflow-hidden p-4" style={{ background: "radial-gradient(120% 160% at 100% 0%, rgba(245,196,81,.18) 0%, #101B30 55%)" }}>
         <Ico slot="top" size={58} fallback={<TrophyArt size={58} className="float" />} />
         <div className="relative z-[2]"><h1 className="font-display text-[20px] font-bold leading-tight">Top <span className="gold-text">xaridorlar</span></h1><p className="mt-0.5 text-[13px] text-white/55">Bajarilgan buyurtmalar bo&apos;yicha</p></div>
       </div>

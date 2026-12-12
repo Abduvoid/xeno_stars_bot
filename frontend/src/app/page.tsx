@@ -14,22 +14,37 @@ import type { PublicSettings, WalletInfo } from "@/types";
 
 const money = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
+/** Snowdrifts and pines along the bottom of the banner. */
+function WinterScene() {
+  const pine = (x: number, y: number, s: number) => (
+    <path transform={`translate(${x} ${y}) scale(${s})`} fill="#0E2A47" d="M0-34 9-20H4l10 13H7l11 14H-18L-7-7h-7l10-13h-5Z" />
+  );
+  return (
+    <svg aria-hidden viewBox="0 0 360 70" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[70px] w-full">
+      {pine(222, 48, 1)}{pine(248, 54, .7)}{pine(336, 40, .85)}
+      <path fill="#7FB4DA" opacity=".35" d="M0 56C50 38 96 62 160 52s104-22 200-6v24H0Z" />
+      <path fill="#DDF1FF" opacity=".85" d="M0 66c60-14 110 6 180-2s120-16 180-8v14H0Z" />
+    </svg>
+  );
+}
+
 function Hero() {
   return (
     <div className="shine enter enter-1 relative h-[168px] overflow-hidden rounded-[26px] border border-white/[.07]"
-      style={{ background: "radial-gradient(120% 140% at 100% 0%, #3B1D7A 0%, #1A0F38 38%, #0B0B12 75%)" }}>
+      style={{ background: "radial-gradient(120% 140% at 100% 0%, #1E5B8F 0%, #12315A 40%, #0A1426 78%)" }}>
       {/* painted glow (no blur filter) */}
       <div className="pointer-events-none absolute -right-10 top-1/2 h-64 w-64 -translate-y-1/2 rounded-full"
         style={{ background: "radial-gradient(circle, rgba(245,196,81,.42) 0%, rgba(245,196,81,.08) 45%, transparent 70%)" }} />
       {[[18, 22, 0], [62, 14, .7], [84, 70, 1.3], [44, 80, .4], [92, 30, 1.9], [30, 60, 2.2]].map(([x, y, d], i) => (
         <span key={i} className="twinkle absolute h-1 w-1 rounded-full bg-white" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} />
       ))}
-      <div className="absolute -right-3 top-1/2 -translate-y-1/2"><StarArt size={150} className="float drop-shadow-[0_12px_30px_rgba(245,196,81,.45)]" /></div>
+      <WinterScene />
+      <div className="absolute -right-3 top-[42%] -translate-y-1/2"><StarArt size={140} className="float" /></div>
       <div className="relative z-[2] flex h-full flex-col justify-between p-5">
         <span className="chip w-fit !border-gold-400/25 !bg-gold-400/10 !text-gold-300"><Zap className="h-3 w-3" />Avtomatik yetkazish</span>
         <div>
           <p className="font-display text-[26px] font-extrabold leading-[1.05] tracking-tight">RMR<br /><span className="gold-text">STARS</span></p>
-          <p className="mt-1.5 max-w-[60%] text-[12.5px] leading-snug text-white/60">Stars, Premium va Gift — bir necha soniyada</p>
+          <p className="mt-1.5 max-w-[60%] text-[12.5px] leading-snug text-sky-100/75">Stars, Premium va Gift — bir necha soniyada</p>
         </div>
       </div>
     </div>
@@ -102,7 +117,7 @@ export default function Home() {
       <div className="enter enter-4 grid grid-cols-3 gap-2">
         {[[Zap, "~10 soniya", "yetkazish", "text-gold-400"], [ShieldCheck, "Xavfsiz", "to'lov", "text-emerald-400"], [Headset, "Qo'llab", "quvvatlash", "text-electric-400"]].map(([Icon, a, b, c], i) => {
           const I = Icon as typeof Zap;
-          return <div key={i} className="rounded-2xl border border-white/[.05] bg-ink-900 px-2 py-3 text-center"><I className={`mx-auto h-5 w-5 ${c}`} /><p className="mt-1.5 text-[12px] font-semibold">{a as string}</p><p className="text-[10.5px] text-white/40">{b as string}</p></div>;
+          return <div key={i} className="rounded-2xl border border-sky-200/[.14] bg-ink-900/80 px-2 py-3 text-center"><I className={`mx-auto h-5 w-5 ${c}`} /><p className="mt-1.5 text-[12px] font-semibold">{a as string}</p><p className="text-[10.5px] text-white/40">{b as string}</p></div>;
         })}
       </div>
 

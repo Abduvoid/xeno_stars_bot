@@ -11,7 +11,7 @@ declare global { interface Window { Telegram?: { WebApp?: TgWebApp } } }
 
 export const tg = (): TgWebApp | undefined => (typeof window === "undefined" ? undefined : window.Telegram?.WebApp);
 
-const BG = "#050507";
+const BG = "#060B16";
 export function initTelegram() {
   const w = tg();
   if (!w) return;

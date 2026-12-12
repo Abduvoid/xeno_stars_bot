@@ -6,24 +6,27 @@
  * Performance rules for low-end phones:
  *  - no backdrop-filter / filter: blur on scrolling content (the most expensive thing a WebView can paint);
  *  - the background glow is painted once on a fixed layer, never with background-attachment: fixed;
- *  - every animation moves only transform / opacity (GPU-composited), and stops with prefers-reduced-motion.
+ *  - every animation moves only transform / opacity (GPU-composited), and stops with prefers-reduced-motion;
+ *  - weak phones get <html data-lite> (services/device.ts): the winter look stays, decorative motion stops.
  */
-:root { color-scheme: dark; --bg: #050507; }
-html, body { background: var(--bg); color: #EDEDF2; min-height: var(--tg-viewport-stable-height, 100vh); }
+:root { color-scheme: dark; --bg: #060B16; }
+/* the colour sits on <html> only: a background on <body> would cover the scenery behind the page */
+html { background: var(--bg); }
+html, body { color: #EDEDF2; min-height: var(--tg-viewport-stable-height, 100vh); }
 body {
   font-family: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
   padding-top: env(safe-area-inset-top); overscroll-behavior-y: none;
 }
-body::before {
-  content: ""; position: fixed; inset: 0 0 auto 0; height: 460px; pointer-events: none; z-index: -1;
-  background: radial-gradient(55% 60% at 85% 0%, rgba(139, 92, 246, .20), transparent 70%),
-              radial-gradient(45% 50% at 5% 8%, rgba(245, 196, 81, .09), transparent 70%);
-}
+.scenery { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  background: linear-gradient(180deg, #0a1a3a 0%, #123463 42%, #1a4a7c 70%, #0d2547 100%); }
 
 @layer components {
-  .card { @apply rounded-[22px] border border-white/[.06] bg-ink-800 shadow-card; }
-  .glass { @apply rounded-[22px] border border-white/[.06] bg-ink-800 shadow-card; } /* old name, same look */
+  /* frosted look painted with a gradient: no backdrop blur */
+  .card, .glass {
+    @apply rounded-[22px] border border-sky-200/[.16] bg-ink-800/[.80] shadow-card;
+    background-image: linear-gradient(180deg, rgba(186, 230, 253, .075) 0%, rgba(186, 230, 253, 0) 46%);
+  }
   .press { @apply transition-transform duration-150 active:scale-[.97]; }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 font-semibold text-ink-950 shadow-gold
@@ -83,8 +86,8 @@ body::before {
 .toast-in { animation: toast .28s cubic-bezier(.2, .9, .3, 1.2) both; }
 @keyframes toast { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
 
-.skeleton { background: linear-gradient(90deg, rgba(255,255,255,.03), rgba(255,255,255,.08), rgba(255,255,255,.03)); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
-@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton { background: rgba(186, 230, 253, .08); animation: breathe 1.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; } }
 
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 
@@ -92,16 +95,30 @@ body::before {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ---- winter theme (NFT pages) ---- */
+/* ---------- winter ---------- */
 .winter { background: radial-gradient(120% 70% at 50% 0%, #1d4e7a 0%, #10283f 45%, #0b1522 100%); }
 .frost { background: linear-gradient(160deg, rgba(186,230,253,.13), rgba(186,230,253,.04)); border: 1px solid rgba(186,230,253,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
 .btn-ice { width: 100%; border-radius: 14px; padding: .55rem .75rem; font-size: 12.5px; font-weight: 700; color: #082f49; background: linear-gradient(180deg, #e0f2fe, #7dd3fc); }
 .btn-ice:active { transform: scale(.97); }
 .btn-ice:disabled { opacity: .45; }
-.snow { position: absolute; inset: -200px 0 0 0; pointer-events: none; }
-.snow-far { opacity: .35; animation: snowfall 14s linear infinite; background-size: 200px 200px;
-  background-image: radial-gradient(1.5px 1.5px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(1px 1px at 120px 80px, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 170px 160px, #fff 50%, transparent 51%); }
-.snow-near { opacity: .55; animation: snowfall 8s linear infinite; background-size: 200px 200px;
-  background-image: radial-gradient(2.5px 2.5px at 60px 110px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 150px 40px, #e0f2fe 50%, transparent 51%); }
-@keyframes snowfall { from { transform: translateY(0); } to { transform: translateY(200px); } }
-@media (prefers-reduced-motion: reduce) { .snow { animation: none; } }
+
+/* snow lying on the top edge of the header cards (a tiny repeated SVG, painted once) */
+.shine::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 14px; z-index: 1; pointer-events: none; opacity: .9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath fill='%23e8f6ff' d='M0 0H120V4C112 4 111 11 104 11S97 4 88 5 80 8 73 7 66 3 58 4 52 13 45 12 39 4 30 5 22 9 15 8 7 3 0 4Z'/%3E%3C/svg%3E") repeat-x;
+}
+
+/* falling snow: one fixed layer, two tiles, moved with transform only */
+.snowfall { position: fixed; inset: -240px 0 0 0; pointer-events: none; z-index: 30; }
+.snowfall-far { opacity: .5; animation: snowfall 18s linear infinite; background-size: 240px 240px;
+  background-image: radial-gradient(1.5px 1.5px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(1px 1px at 130px 90px, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 200px 190px, #fff 50%, transparent 51%), radial-gradient(1px 1px at 80px 160px, #fff 50%, transparent 51%); }
+.snowfall-near { opacity: .75; animation: snowfall 11s linear infinite; background-size: 240px 240px;
+  background-image: radial-gradient(3px 3px at 60px 120px, #fff 50%, transparent 51%), radial-gradient(2.5px 2.5px at 180px 45px, #e0f2fe 50%, transparent 51%), radial-gradient(2px 2px at 120px 200px, #fff 50%, transparent 51%); }
+@keyframes snowfall { from { transform: translateY(0); } to { transform: translateY(240px); } }
+
+/* weak phones: keep the picture, drop the endless motion */
+html[data-lite] .snowfall-near { display: none; }
+html[data-lite] :is(.snowfall-far, .float, .twinkle, .shine::after) { animation: none; }
+html[data-lite] .shine::after { display: none; }
+html[data-lite] .enter { animation: none; }
+@media (prefers-reduced-motion: reduce) { .snowfall-near { display: none; } .shine::after { display: none; } }

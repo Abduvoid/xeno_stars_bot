@@ -5,6 +5,7 @@
  * <Ico slot="star" fallback={<Star/>}/> shows the premium emoji when one is set, otherwise the fallback icon.
  */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { isLite } from "@/services/device";
 
 type ThemeMap = Record<string, string>;
 const ThemeCtx = createContext<ThemeMap>({});
@@ -43,7 +44,7 @@ export function TgEmoji({ id, size = 22, fallback = null }: { id: string; size?:
     let live = true;
     import("lottie-web/build/player/lottie_light").then(({ default: lottie }) => {
       if (!live || !box.current) return;
-      anim = lottie.loadAnimation({ container: box.current, renderer: "svg", loop: true, autoplay: true, animationData: item.data });
+      anim = lottie.loadAnimation({ container: box.current, renderer: "svg", loop: !isLite(), autoplay: !isLite(), /* weak phones: a still picture */ animationData: item.data });
     });
     return () => { live = false; anim?.destroy(); };
   }, [item]);
@@ -51,7 +52,7 @@ export function TgEmoji({ id, size = 22, fallback = null }: { id: string; size?:
   if (item === null) return <>{fallback}</>;            // could not load: plain icon
   if (item === undefined) return <span style={style} className="inline-block" />;
   if (item.kind === "lottie") return <div ref={box} style={style} className="inline-block" />;
-  if (item.kind === "video") return <video src={item.url} style={style} autoPlay loop muted playsInline className="inline-block" />;
+  if (item.kind === "video") return <video src={item.url} style={style} autoPlay={!isLite()} loop muted playsInline preload="auto" className="inline-block" />;
   return <img src={item.url} style={style} alt="" className="inline-block" />;
 }
 

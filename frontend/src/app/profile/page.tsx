@@ -36,7 +36,7 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-3.5">
-      <div className="card enter relative overflow-hidden p-5 text-center" style={{ background: "radial-gradient(100% 120% at 50% 0%, rgba(139,92,246,.22) 0%, #131318 60%)" }}>
+      <div className="card enter relative overflow-hidden p-5 text-center" style={{ background: "radial-gradient(100% 120% at 50% 0%, rgba(139,92,246,.22) 0%, #101B30 60%)" }}>
         <div className="mx-auto w-fit"><Avatar src={profile.photo_url || tgPhoto()} name={profile.first_name} size={76} /></div>
         <h1 className="mt-3 font-display text-[19px] font-bold">{profile.first_name || "Foydalanuvchi"}</h1>
         {profile.tg_username && <p className="text-[13px] text-white/50">@{profile.tg_username}</p>}
@@ -46,7 +46,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <Link href="/wallet" className="card press enter enter-1 flex items-center justify-between p-4" style={{ background: "linear-gradient(135deg, rgba(245,196,81,.14), #131318 60%)" }}>
+      <Link href="/wallet" className="card press enter enter-1 flex items-center justify-between p-4" style={{ background: "linear-gradient(135deg, rgba(245,196,81,.14), #101B30 60%)" }}>
         <div><p className="label">Balans</p>
           <p className="gold-text mt-1 text-[26px] leading-none">{wallet.loading ? "…" : wallet.error ? "—" : uzs(wallet.data!.balance)}</p></div>
         <span className="btn-primary !px-4 !py-2.5 text-[13px]">To&apos;ldirish</span>
