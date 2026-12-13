@@ -58,6 +58,25 @@ def _fetch_avatar(username: str, file_id: str) -> bool:
         return False
 
 
+def _lookup_by_tid(telegram_id: int, username: str) -> str:
+    """Get avatar via getUserProfilePhotos using the user's telegram_id.
+    Works for any user who has interacted with the bot, regardless of privacy settings."""
+    path = _avatar_dir() / f"{username.lower()}.jpg"
+    if path.exists() and time.time() - path.stat().st_mtime < AVATAR_MAX_AGE:
+        return f"/api/public/avatar/{username.lower()}/"
+    try:
+        res = telegram.call_api("getUserProfilePhotos", {"user_id": telegram_id, "limit": 1})
+        photos = res.get("photos", [])
+        if not photos:
+            return ""
+        # photos[0] is a list of PhotoSize objects; use the last (largest)
+        fid = photos[0][-1]["file_id"]
+        return f"/api/public/avatar/{username.lower()}/" if _fetch_avatar(username, fid) else ""
+    except Exception:
+        log.debug("getUserProfilePhotos failed for tid=%s", telegram_id)
+        return ""
+
+
 def _tme_lookup(username: str) -> tuple[str, str]:
     """Fetch display_name and photo_url from the public https://t.me/{username} page.
 
@@ -117,6 +136,18 @@ def resolve(raw: str) -> Recipient:
     if (hit := cache.get(key)) is not None:
         return hit
 
+    # ── Fast path: user is already in our bot's database (they have used the bot) ──
+    # Circular import avoided via local import; models don't import recipients.
+    from apps.users.models import User as _User  # noqa: PLC0415
+    db_user = _User.objects.filter(tg_username__iexact=u).first()
+    if db_user:
+        name = db_user.first_name or u
+        photo = _lookup_by_tid(db_user.telegram_id, u)
+        r = Recipient(u, "verified", display_name=name, photo_url=photo)
+        cache.set(key, r, 300)
+        return r
+
+    # ── Slow path: external lookups for users not yet in our database ──
     # Run getChat and t.me lookup in parallel to minimise latency.
     with ThreadPoolExecutor(max_workers=2) as pool:
         chat_fut = pool.submit(telegram.call_api, "getChat", {"chat_id": f"@{u}"})
