@@ -123,6 +123,10 @@ while ($true) {
   }
   # every ~2 min make sure the public address still answers (quick tunnels sometimes die quietly)
   $tunnelDown = $script:tunnel.HasExited
+  # Cloudflare has dropped this quick tunnel (typically after sleep or a network break): it never comes back
+  if (-not $tunnelDown -and (Get-Content (Join-Path $logs "tunnel.log") -Tail 4 -ErrorAction SilentlyContinue | Select-String -SimpleMatch "Tunnel not found")) {
+    $tunnelDown = $true
+  }
   if (-not $tunnelDown -and $tick % 6 -eq 0) {
     try {
       Invoke-WebRequest "$($script:url)/api/public/settings/" -UseBasicParsing -TimeoutSec 20 | Out-Null

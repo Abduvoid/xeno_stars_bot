@@ -70,6 +70,7 @@ def _no_network(monkeypatch):
     monkeypatch.setattr(nsvc, "_kick", lambda i: None)
     monkeypatch.setattr(osvc, "dispatch", lambda i: None)
     monkeypatch.setattr(telegram, "call_api", lambda m, p: {"type": "private", "first_name": "Tester"})
+    monkeypatch.setattr(recipients, "_tme_lookup", lambda u: ("", ""))  # no real HTTP in tests
     from django.conf import settings
     monkeypatch.setattr(settings, "FRAGMENTAPI_UZ_KEY", "")
     monkeypatch.setattr(settings, "TGSUPERSTARS_API_KEY", "")  # a real key in .env must never be used by tests

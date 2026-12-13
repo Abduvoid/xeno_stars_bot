@@ -14,32 +14,17 @@ import type { PublicSettings, WalletInfo } from "@/types";
 
 const money = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
-/** Snowdrifts and pines along the bottom of the banner. */
-function WinterScene() {
-  const pine = (x: number, y: number, s: number) => (
-    <path transform={`translate(${x} ${y}) scale(${s})`} fill="#0E2A47" d="M0-34 9-20H4l10 13H7l11 14H-18L-7-7h-7l10-13h-5Z" />
-  );
-  return (
-    <svg aria-hidden viewBox="0 0 360 70" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[70px] w-full">
-      {pine(222, 48, 1)}{pine(248, 54, .7)}{pine(336, 40, .85)}
-      <path fill="#7FB4DA" opacity=".35" d="M0 56C50 38 96 62 160 52s104-22 200-6v24H0Z" />
-      <path fill="#DDF1FF" opacity=".85" d="M0 66c60-14 110 6 180-2s120-16 180-8v14H0Z" />
-    </svg>
-  );
-}
-
 function Hero() {
   return (
     <div className="shine enter enter-1 relative h-[168px] overflow-hidden rounded-[26px] border border-white/[.07]"
-      style={{ background: "radial-gradient(120% 140% at 100% 0%, #1E5B8F 0%, #12315A 40%, #0A1426 78%)" }}>
+      style={{ background: "radial-gradient(90% 130% at 88% 40%, rgba(96,165,250,.20) 0%, transparent 60%), linear-gradient(135deg, rgba(26,48,86,.78) 0%, rgba(8,16,32,.84) 100%)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.09)" }}>
       {/* painted glow (no blur filter) */}
       <div className="pointer-events-none absolute -right-10 top-1/2 h-64 w-64 -translate-y-1/2 rounded-full"
         style={{ background: "radial-gradient(circle, rgba(245,196,81,.42) 0%, rgba(245,196,81,.08) 45%, transparent 70%)" }} />
       {[[18, 22, 0], [62, 14, .7], [84, 70, 1.3], [44, 80, .4], [92, 30, 1.9], [30, 60, 2.2]].map(([x, y, d], i) => (
         <span key={i} className="twinkle absolute h-1 w-1 rounded-full bg-white" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} />
       ))}
-      <WinterScene />
-      <div className="absolute -right-3 top-[42%] -translate-y-1/2"><StarArt size={140} className="float" /></div>
+      <div className="absolute -right-3 top-[42%] -translate-y-1/2"><StarArt size={112} className="float" /></div>
       <div className="relative z-[2] flex h-full flex-col justify-between p-5">
         <span className="chip w-fit !border-gold-400/25 !bg-gold-400/10 !text-gold-300"><Zap className="h-3 w-3" />Avtomatik yetkazish</span>
         <div>

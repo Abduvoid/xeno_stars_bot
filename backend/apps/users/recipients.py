@@ -1,11 +1,12 @@
-"""Recipient validation + best-effort lookup via the documented Bot API getChat.
+"""Recipient validation + best-effort lookup via the documented Bot API getChat and t.me page.
 
 getChat on @username is only guaranteed for public channels/groups; for ordinary users it normally reports
-'not found'. That is expected: such recipients are 'unverified' and the customer must confirm them.
+'not found'. That is expected; we fall back to the public t.me page for such users.
 Avatar photos are proxied through /api/public/avatar/<username>/ so the bot token is never exposed."""
 import logging
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from apps.notifications import telegram
 log = logging.getLogger(__name__)
 USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{4,31}$")
 AVATAR_MAX_AGE = 86400  # 1 day
+_TME_UA = {"User-Agent": "Mozilla/5.0 (compatible)"}
 
 
 @dataclass
@@ -56,6 +58,50 @@ def _fetch_avatar(username: str, file_id: str) -> bool:
         return False
 
 
+def _tme_lookup(username: str) -> tuple[str, str]:
+    """Fetch display_name and photo_url from the public https://t.me/{username} page.
+
+    Works for any user with a public username, even when getChat returns 'not found'.
+    Returns ("", "") on failure. Photo is downloaded, cached, and served from /api/public/avatar/."""
+    path = _avatar_dir() / f"{username.lower()}.jpg"
+    cached_photo = (
+        f"/api/public/avatar/{username.lower()}/"
+        if path.exists() and time.time() - path.stat().st_mtime < AVATAR_MAX_AGE
+        else ""
+    )
+    try:
+        r = httpx.get(f"https://t.me/{username}", timeout=6, headers=_TME_UA, follow_redirects=True)
+        r.raise_for_status()
+        html = r.text
+
+        # Display name: og:title; skip generic "Telegram: Contact @…" pages (user not found)
+        name = ""
+        m = re.search(r'<meta\s+property="og:title"\s+content="([^"<]+)"', html)
+        if m:
+            raw = m.group(1).strip()
+            if not raw.startswith("Telegram:"):
+                name = raw
+
+        # Photo: og:image; skip the generic Telegram logo
+        photo_url = cached_photo
+        if not cached_photo:
+            mi = re.search(r'<meta\s+property="og:image"\s+content="([^"<]+)"', html)
+            if mi:
+                img_url = mi.group(1)
+                if "t_logo" not in img_url and "telegram.org/img" not in img_url:
+                    ir = httpx.get(img_url, timeout=6)
+                    ir.raise_for_status()
+                    tmp = path.with_suffix(".part")
+                    tmp.write_bytes(ir.content)
+                    tmp.replace(path)
+                    photo_url = f"/api/public/avatar/{username.lower()}/"
+
+        return name, photo_url
+    except Exception:
+        log.debug("t.me lookup failed for %s", username)
+        return "", cached_photo
+
+
 def normalize(raw: str) -> str | None:
     u = (raw or "").strip()
     for prefix in ("https://t.me/", "@"):
@@ -70,21 +116,40 @@ def resolve(raw: str) -> Recipient:
     key = f"recipient:{u.lower()}"
     if (hit := cache.get(key)) is not None:
         return hit
-    try:
-        chat = telegram.call_api("getChat", {"chat_id": f"@{u}"})
-    except telegram.TelegramError as e:
-        r = Recipient(u, "unverified", message="Foydalanuvchini tekshirib bo'lmadi. Username to'g'riligini o'zingiz tasdiqlang.")
-        if not e.permanent:
-            return r  # transient failure: do not cache
-    else:
-        if chat.get("type") != "private":
-            r = Recipient(u, "invalid", message="Bu username foydalanuvchiga emas, kanal/guruhga tegishli.")
+
+    # Run getChat and t.me lookup in parallel to minimise latency.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        chat_fut = pool.submit(telegram.call_api, "getChat", {"chat_id": f"@{u}"})
+        tme_fut  = pool.submit(_tme_lookup, u)
+        tme_name, tme_photo = tme_fut.result()
+        chat_exc  = None
+        chat_data = None
+        try:
+            chat_data = chat_fut.result()
+        except telegram.TelegramError as exc:
+            chat_exc = exc
+
+    if chat_exc is not None:
+        # getChat failed; use t.me result to decide state
+        if tme_name:
+            # t.me confirms this person has a public profile → treat as verified
+            r = Recipient(u, "verified", display_name=tme_name, photo_url=tme_photo)
         else:
-            name = " ".join(filter(None, [chat.get("first_name"), chat.get("last_name")]))
-            photo_url = ""
-            if (ph := chat.get("photo")) and (fid := ph.get("small_file_id")):
-                if _fetch_avatar(u, fid):
-                    photo_url = f"/api/public/avatar/{u.lower()}/"
-            r = Recipient(u, "verified", display_name=name, photo_url=photo_url)
+            r = Recipient(u, "unverified",
+                          message="Foydalanuvchini tekshirib bo'lmadi. Username to'g'riligini o'zingiz tasdiqlang.")
+            if not chat_exc.permanent:
+                return r  # transient error: do not cache
+    elif chat_data.get("type") != "private":
+        r = Recipient(u, "invalid", message="Bu username foydalanuvchiga emas, kanal/guruhga tegishli.")
+    else:
+        # Bot API verified; prefer its name but fall back to t.me name when empty
+        name = " ".join(filter(None, [chat_data.get("first_name"), chat_data.get("last_name")])) or tme_name
+        # Prefer Bot API avatar; fall back to t.me photo
+        photo_url = tme_photo
+        if (ph := chat_data.get("photo")) and (fid := ph.get("small_file_id")):
+            if _fetch_avatar(u, fid):
+                photo_url = f"/api/public/avatar/{u.lower()}/"
+        r = Recipient(u, "verified", display_name=name, photo_url=photo_url)
+
     cache.set(key, r, 300)
     return r

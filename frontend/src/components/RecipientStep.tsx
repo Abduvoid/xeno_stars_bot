@@ -1,6 +1,6 @@
 "use client";
 import { CheckCircle2, Search, ShieldAlert, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useToast } from "@/hooks/useToast";
 import { api, errText } from "@/services/api";
 import type { Recipient } from "@/types";
@@ -27,10 +27,10 @@ export function RecipientStep({ onConfirm, onReset }: { onConfirm: (r: Confirmed
   const [rec, setRec] = useState<Recipient | null>(null);
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const clean = value.replace(/^@/, "").trim();
+  const canSearch = clean.length >= 5 && !busy;
 
   async function check(u = clean) {
     if (u.length < 5) return;
@@ -46,15 +46,6 @@ export function RecipientStep({ onConfirm, onReset }: { onConfirm: (r: Confirmed
     setValue(""); setRec(null); setAgreed(false); onReset?.();
     setTimeout(() => inputRef.current?.focus(), 50);
   }
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (clean.length >= 5) {
-      debounceRef.current = setTimeout(() => check(clean), 700);
-    }
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clean]);
 
   /* ── verified card ── */
   if (rec?.state === "verified") {
@@ -98,24 +89,41 @@ export function RecipientStep({ onConfirm, onReset }: { onConfirm: (r: Confirmed
   return (
     <div className="glass space-y-3 p-5">
       <label className="text-sm text-white/60">Qabul qiluvchi username</label>
-      <div className="relative flex items-center">
-        <Search className="pointer-events-none absolute left-3 h-4 w-4 text-white/40" />
-        <input
-          ref={inputRef}
-          className="input pl-9 pr-10"
-          placeholder="@username"
-          autoCapitalize="none"
-          autoCorrect="off"
-          value={value}
-          onChange={(e) => { setValue(e.target.value); setRec(null); onReset?.(); }}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); check(); } }}
-        />
-        {busy
-          ? <span className="absolute right-3 h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-gold-400" />
-          : value && <button onClick={reset} className="absolute right-3 text-white/40 hover:text-white/80 transition"><X className="h-4 w-4" /></button>
-        }
+      <div className="flex items-stretch gap-2">
+        <div className="relative flex flex-1 items-center">
+          <span className="pointer-events-none absolute left-3 select-none text-sm text-white/40">@</span>
+          <input
+            ref={inputRef}
+            className="input pl-7 pr-8"
+            placeholder="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            value={value}
+            onChange={(e) => { setValue(e.target.value); setRec(null); onReset?.(); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && canSearch) { e.preventDefault(); check(); } }}
+          />
+          {value && !busy && (
+            <button onClick={reset} className="absolute right-2 rounded-full p-1 text-white/40 hover:text-white/80 transition">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Search button — only triggers on explicit press or Enter */}
+        <button
+          onClick={() => check()}
+          disabled={!canSearch}
+          aria-label="Qidirish"
+          className="btn-primary flex shrink-0 items-center justify-center px-4 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {busy
+            ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            : <Search className="h-4 w-4" />
+          }
+        </button>
       </div>
 
+      {/* Skeleton while loading */}
       {busy && (
         <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
           <span className="h-11 w-11 animate-pulse rounded-full bg-white/10" />
