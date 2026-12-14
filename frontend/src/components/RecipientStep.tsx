@@ -164,7 +164,7 @@ export function RecipientStep({ onConfirm, onReset }: { onConfirm: (r: Confirmed
 
       {/* Photo preview while typing — shown only when a photo is found */}
       {preview && !busy && (
-        <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
+        <div className="enter flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
           <img
             src={preview.photo}
             alt=""
