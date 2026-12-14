@@ -72,8 +72,10 @@ if (Test-Path (Join-Path $root "secrets\cardxabar.session")) {
   $specs["cardxabar"] = @{ file = $py; args = @("manage.py", "run_cardxabar"); dir = $backend }
 }
 
+$started = @{}; $quickFails = @{}; $notBefore = @{}
 function Start-Svc($name) {
   $s = $specs[$name]
+  $started[$name] = Get-Date
   $svc[$name] = Start-Process -FilePath $s.file -ArgumentList $s.args -WorkingDirectory $s.dir -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logs "$name.out.log") -RedirectStandardError (Join-Path $logs "$name.err.log")
   Write-Log "started $name (pid $($svc[$name].Id))"
@@ -83,7 +85,11 @@ $script:tunnel = $null
 $script:url = ""
 function Start-Tunnel {
   $tlog = Join-Path $logs "tunnel.log"
-  if (Test-Path $tlog) { Remove-Item $tlog -Force -Confirm:$false }
+  # the old cloudflared can hold the file for a moment after taskkill; reading a stale log would give the dead URL
+  for ($i = 0; $i -lt 15 -and (Test-Path $tlog); $i++) {
+    try { Remove-Item $tlog -Force -Confirm:$false -ErrorAction Stop } catch { Start-Sleep -Seconds 1 }
+  }
+  if (Test-Path $tlog) { Write-Log "tunnel.log is locked, will retry"; return $false }
   $script:tunnel = Start-Process -FilePath $cf -WindowStyle Hidden -PassThru `
     -ArgumentList "tunnel", "--no-autoupdate", "--url", "http://localhost:3000", "--logfile", "`"$tlog`""
   for ($i = 0; $i -lt 90; $i++) {
@@ -118,8 +124,17 @@ $tick = 0
 while ($true) {
   Start-Sleep -Seconds 20
   $tick++
+  try {
   foreach ($n in @($specs.Keys)) {
-    if ($svc[$n].HasExited) { Write-Log "$n stopped (exit $($svc[$n].ExitCode)), restarting"; Start-Svc $n }
+    if (-not $svc[$n].HasExited) { continue }
+    if (-not $notBefore[$n]) {
+      # a program that dies right after start (e.g. no internet) is retried slower and slower, up to every 5 min
+      if (((Get-Date) - $started[$n]).TotalSeconds -lt 90) { $quickFails[$n] = [int]$quickFails[$n] + 1 } else { $quickFails[$n] = 0 }
+      $wait = [Math]::Min(300, 20 * [Math]::Pow(2, [Math]::Max(0, $quickFails[$n] - 2)))
+      $notBefore[$n] = (Get-Date).AddSeconds($wait - 20)
+      Write-Log "$n stopped (exit $($svc[$n].ExitCode)), restarting in ~$([int]$wait)s"
+    }
+    if ((Get-Date) -ge $notBefore[$n]) { $notBefore[$n] = $null; Start-Svc $n }
   }
   # every ~2 min make sure the public address still answers (quick tunnels sometimes die quietly)
   $tunnelDown = $script:tunnel.HasExited
@@ -148,4 +163,5 @@ while ($true) {
       Send-Addresses
     }
   }
+  } catch { Write-Log "watchdog error (continuing): $($_.Exception.Message)" }
 }
