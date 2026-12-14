@@ -162,6 +162,15 @@ class UserListView(APIView):
         return paginate(self, request, qs, AdminUserSerializer)
 
 
+class BroadcastTargetsView(APIView):
+    permission_classes = [IsSuperAdmin]
+
+    def get(self, request):
+        ids = (User.objects.filter(is_blocked=False, is_active=True, telegram_id__isnull=False)
+               .order_by("id").values_list("telegram_id", flat=True))
+        return Response({"telegram_ids": list(ids)})
+
+
 class UserDetailView(APIView):
     permission_classes = [IsStaffUser]
 

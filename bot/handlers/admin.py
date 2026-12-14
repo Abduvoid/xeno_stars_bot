@@ -1,8 +1,10 @@
+import asyncio
 import logging
 import uuid
 from html import escape
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -42,6 +44,10 @@ class StarsTopUp(StatesGroup):
 
 
 BOT_STARS = "botstars"  # invoice payload: the admin funding the bot's own balance (used by sendGift)
+
+
+class Broadcast(StatesGroup):
+    message = State()  # waiting for the message to copy to every user
 
 
 class ThemeSet(StatesGroup):
@@ -123,6 +129,7 @@ def setup(cfg, api):
                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                            [theme.btn("work", "Admin panelni ochish", "primary", web_app=wa)],
                            [theme.btn("money", "Pul qo'shish", "success", callback_data="adm:add")],
+                           [theme.btn("channel", "Hammaga xabar yuborish", callback_data="adm:bc")],
                            [theme.btn("star", "Botga Stars qo'shish", callback_data="adm:stars")]]))
 
     # ------------------------------------------------------------------ the bot's own Stars (gifts are paid from them)
@@ -159,6 +166,89 @@ def setup(cfg, api):
     # ------------------------------------------------------------------ manual balance top-up by Telegram ID
     def _cancel_kb():
         return InlineKeyboardMarkup(inline_keyboard=[[theme.btn("cancel", "Bekor qilish", "danger", callback_data="adm:cancel")]])
+
+    # ------------------------------------------------------------------ broadcast to every user
+    bc = {"running": False}
+
+    def _shop_kb():
+        wa = webapp_info(cfg.webapp_url)
+        return InlineKeyboardMarkup(inline_keyboard=[[theme.btn("app", "Do'konni ochish", "primary", web_app=wa)]]) if wa else None
+
+    async def _targets(user) -> list[int]:
+        return (await api.call(user, "GET", "/api/admin/broadcast-targets/"))["telegram_ids"]
+
+    @router.callback_query(F.data == "adm:bc", is_admin)
+    async def bc_start(c: CallbackQuery, state: FSMContext):
+        await c.answer()
+        await state.clear()
+        await state.set_state(Broadcast.message)
+        await c.message.answer(f"{E('channel')} <b>Hammaga xabar</b>\n\nTarqatmoqchi bo'lgan xabaringizni yuboring: matn, "
+                               "rasm yoki video. Premium emoji ham ishlatsa bo'ladi.\n\n"
+                               "└ Xabar ostiga «Do'konni ochish» tugmasi qo'shiladi.", reply_markup=_cancel_kb())
+
+    @router.message(StateFilter(Broadcast.message), is_admin)
+    async def bc_preview(m: Message, state: FSMContext, bot: Bot):
+        if m.media_group_id:
+            return await m.answer("Albom (bir nechta rasm) yuborib bo'lmaydi. Bitta rasm yoki video yuboring.",
+                                  reply_markup=_cancel_kb())
+        try:
+            n = len(await _targets(m.from_user))
+        except ApiError as e:
+            return await m.answer(texts.error_text(e.code))
+        await state.update_data(src=m.message_id)
+        await m.answer("Foydalanuvchilar xabarni shunday ko'radi:")
+        await bot.copy_message(m.chat.id, m.chat.id, m.message_id, reply_markup=_shop_kb())
+        await m.answer(f"{E('rocket')} Shu xabarni <b>{n}</b> ta foydalanuvchiga yuboraymi?",
+                       reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                           [theme.btn("ok", "Ha, yuborish", "success", callback_data="adm:bcgo")],
+                           [theme.btn("cancel", "Bekor qilish", "danger", callback_data="adm:cancel")]]))
+
+    @router.callback_query(F.data == "adm:bcgo", is_admin)
+    async def bc_go(c: CallbackQuery, state: FSMContext, bot: Bot):
+        src = (await state.get_data()).get("src")
+        await state.clear()
+        if not src:
+            return await c.answer("Xabar topilmadi, qaytadan boshlang.", show_alert=True)
+        if bc["running"]:
+            return await c.answer("Oldingi tarqatish hali tugamadi.", show_alert=True)
+        try:
+            targets = [t for t in await _targets(c.from_user) if t != c.from_user.id]
+        except ApiError as e:
+            return await c.answer(texts.error_text(e.code), show_alert=True)
+        bc["running"] = True
+        await c.answer("Boshlandi")
+        await show(c, f"{E('rocket')} Yuborilmoqda: <b>{len(targets)}</b> ta foydalanuvchi. Tugagach xabar beraman.", None)
+        bc["task"] = asyncio.create_task(_bc_run(bot, c.from_user.id, src, targets))  # keep a reference: unreferenced tasks can be garbage-collected
+
+    async def _bc_run(bot: Bot, admin_id: int, src: int, targets: list[int]):
+        ok = blocked = failed = 0
+        kb = _shop_kb()
+        try:
+            for tid in targets:
+                for _ in range(3):
+                    try:
+                        await bot.copy_message(tid, admin_id, src, reply_markup=kb)
+                        ok += 1
+                        break
+                    except TelegramRetryAfter as e:
+                        await asyncio.sleep(e.retry_after + 1)
+                    except TelegramForbiddenError:
+                        blocked += 1
+                        break
+                    except TelegramBadRequest:
+                        failed += 1
+                        break
+                    except Exception:
+                        log.exception("broadcast to %s failed", tid)
+                        failed += 1
+                        break
+                else:
+                    failed += 1
+                await asyncio.sleep(0.05)  # stays under Telegram's ~30 messages/second limit
+        finally:
+            bc["running"] = False
+            await bot.send_message(admin_id, f"{E('ok')} <b>Tarqatish tugadi</b>\n\nYetkazildi: <b>{ok}</b>\n"
+                                             f"Botni bloklagan: <b>{blocked}</b>\nXato: <b>{failed}</b>")
 
     @router.callback_query(F.data == "adm:add", is_admin)
     async def add_start(c: CallbackQuery, state: FSMContext):

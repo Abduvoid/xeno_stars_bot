@@ -9,6 +9,7 @@ urlpatterns = [
     path("api/admin/stats/", a.StatsView.as_view()),
     path("api/admin/users/", a.UserListView.as_view()),
     path("api/admin/users/<int:pk>/", a.UserDetailView.as_view()),
+    path("api/admin/broadcast-targets/", a.BroadcastTargetsView.as_view()),
     path("api/admin/users/<int:pk>/block/", a.UserBlockView.as_view()),
     path("api/admin/users/<int:pk>/staff/", a.UserStaffView.as_view()),
     path("api/admin/users/<int:pk>/adjust/", a.UserAdjustView.as_view()),

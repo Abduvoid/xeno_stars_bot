@@ -37,6 +37,14 @@ def test_superadmin_only_reads(path, staff, superadmin):
     assert client_for(superadmin).get(path).status_code == 200
 
 
+def test_broadcast_targets_superadmin_only_and_skip_blocked(user, staff, superadmin):
+    from apps.users.models import User
+    blocked = User.objects.create(username="b", telegram_id=999001, is_blocked=True)
+    assert client_for(staff).get("/api/admin/broadcast-targets/").status_code == 403
+    ids = client_for(superadmin).get("/api/admin/broadcast-targets/").json()["telegram_ids"]
+    assert user.telegram_id in ids and blocked.telegram_id not in ids
+
+
 def test_staff_cannot_mutate_users(staff, user):
     c = client_for(staff)
     assert c.post(f"/api/admin/users/{user.pk}/block/", {"blocked": True}, format="json").status_code == 403
