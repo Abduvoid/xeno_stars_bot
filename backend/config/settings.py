@@ -159,6 +159,7 @@ CELERY_BEAT_SCHEDULE = {
     "expire-deposits": {"task": "apps.payments.tasks.expire_deposits_task", "schedule": 30.0},
 }
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["resolve"] = "20/min"
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["preview"] = "60/min"
 
 # ---- logging (secrets and card numbers are redacted from every record) ----
 LOGGING = {

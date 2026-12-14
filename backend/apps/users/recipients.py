@@ -121,6 +121,21 @@ def _tme_lookup(username: str) -> tuple[str, str]:
         return "", cached_photo
 
 
+def quick_lookup(raw: str) -> tuple[str, str]:
+    """Fast name + photo lookup without getChat (no Bot API call, no verification).
+    Used for typing previews. Returns (display_name, photo_url); either may be "".
+    DB users (have used the bot) → getUserProfilePhotos; others → t.me page."""
+    u = normalize(raw)
+    if not u:
+        return "", ""
+    from apps.users.models import User as _User  # noqa: PLC0415
+    db_user = _User.objects.filter(tg_username__iexact=u).first()
+    if db_user:
+        photo = _lookup_by_tid(db_user.telegram_id, u)
+        return db_user.first_name or u, photo
+    return _tme_lookup(u)
+
+
 def normalize(raw: str) -> str | None:
     u = (raw or "").strip()
     for prefix in ("https://t.me/", "@"):

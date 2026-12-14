@@ -106,6 +106,19 @@ class ResolveRecipientView(APIView):
         return Response(recipients.resolve(str(request.data.get("username", ""))).as_dict())
 
 
+class AvatarLookupView(APIView):
+    """Lightweight public endpoint for typing previews: returns name + photo_url without Bot API getChat."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "preview"
+
+    def get(self, request):
+        username = str(request.query_params.get("username", "")).strip().lstrip("@")
+        name, photo = recipients.quick_lookup(username)
+        return Response({"display_name": name, "photo_url": photo or None})
+
+
 class AvatarView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
