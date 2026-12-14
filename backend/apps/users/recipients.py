@@ -124,15 +124,20 @@ def _tme_lookup(username: str) -> tuple[str, str]:
 def quick_lookup(raw: str) -> tuple[str, str]:
     """Fast name + photo lookup without getChat (no Bot API call, no verification).
     Used for typing previews. Returns (display_name, photo_url); either may be "".
-    DB users (have used the bot) → getUserProfilePhotos; others → t.me page."""
+    DB users → getUserProfilePhotos first, then t.me fallback; others → t.me only."""
     u = normalize(raw)
     if not u:
         return "", ""
     from apps.users.models import User as _User  # noqa: PLC0415
     db_user = _User.objects.filter(tg_username__iexact=u).first()
     if db_user:
+        name = db_user.first_name or u
         photo = _lookup_by_tid(db_user.telegram_id, u)
-        return db_user.first_name or u, photo
+        if photo:
+            return name, photo
+        # getUserProfilePhotos returned nothing (privacy settings); fall back to t.me
+        tme_name, tme_photo = _tme_lookup(u)
+        return tme_name or name, tme_photo
     return _tme_lookup(u)
 
 
@@ -158,6 +163,9 @@ def resolve(raw: str) -> Recipient:
     if db_user:
         name = db_user.first_name or u
         photo = _lookup_by_tid(db_user.telegram_id, u)
+        if not photo:
+            # getUserProfilePhotos returned nothing; fall back to t.me public page
+            _, photo = _tme_lookup(u)
         r = Recipient(u, "verified", display_name=name, photo_url=photo)
         cache.set(key, r, 300)
         return r
