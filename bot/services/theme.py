@@ -23,7 +23,7 @@ SLOTS = {
     "warn": "⚠️", "user": "🙋", "money": "💸", "min": "⬇️", "max": "⬆️", "rate": "💱", "search": "🔎",
     "bank": "🏦", "note": "📝", "no": "❌", "ban": "🚫", "work": "🛠",
     "palette": "🎨", "inbox": "📥", "broom": "🧹",
-    "gold": "🥇", "silver": "🥈", "bronze": "🥉", "medal": "🏅", "crown": "👑", "chart": "📊", "rocket": "🚀", "phone": "📱",
+    "gold": "🥇", "silver": "🥈", "bronze": "🥉", "medal": "🏅", "crown": "👑", "chart": "📊", "rocket": "🚀", "phone": "📱", "invite": "👥",
 }
 SLOT_LABELS = {
     "brand": "Brend / sarlavha", "star": "Stars", "gift": "Gift", "premium": "Premium", "wallet": "Balans",
@@ -34,7 +34,7 @@ SLOT_LABELS = {
     "bank": "Bank", "note": "Izoh", "no": "Rad etildi", "ban": "Bekor qilingan", "work": "Jarayonda",
     "palette": "Dizayn", "inbox": "Hammasi birda", "broom": "Tozalash",
     "gold": "1-o'rin", "silver": "2-o'rin", "bronze": "3-o'rin", "medal": "Reyting o'rni", "crown": "Toj",
-    "chart": "Statistika", "rocket": "Raketa", "phone": "Telefon raqam",
+    "chart": "Statistika", "rocket": "Raketa", "phone": "Telefon raqam", "invite": "Referal",
 }
 STICKER_SLOTS = {"welcome": "Salomlashuv", "order_done": "Buyurtma qabul qilindi", "deposit_done": "Balans to'ldi"}
 

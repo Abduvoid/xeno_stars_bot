@@ -275,3 +275,22 @@ def recipient_line(r: dict) -> str:
     return (f"{E('warn')} @{escape(r['username'])} — Telegram orqali tasdiqlab bo'lmadi. "
             "Username to'g'riligiga o'zingiz ishonch hosil qiling.")
 
+
+
+def referral_text(d: dict, link: str) -> str:
+    goal = d["goal"]
+    lines = [f"{E('invite')} <b>Do'stlarni taklif qiling — sovg'a oling!</b>\n",
+             f"Havolangiz orqali <b>{goal} ta do'stingiz</b> botga kirib, gift, Stars yoki Premium sotib olsa, "
+             f"bot sizga <b>Telegram gift</b> yuboradi.\n",
+             f"{E('chart')} Hisoblangan do'stlar: <b>{d['progress']}/{goal}</b>",
+             f"{E('user')} Taklif qilinganlar: <b>{d['invited']}</b>",
+             f"{E('gift')} Olingan sovg'alar: <b>{d['rewards_sent']}</b>"]
+    if d.get("rewards_pending"):
+        lines.append(f"{E('clock')} Yuborilishi kutilayotgan sovg'a: <b>{d['rewards_pending']}</b>")
+    if d.get("friends"):
+        lines.append("\n<b>Do'stlaringiz:</b>")
+        lines += [f"{E('ok') if f['qualified'] else E('clock')} {escape(f['name'])}" for f in d["friends"][:10]]
+    lines.append(f"\n{E('copy')} <b>Sizning havolangiz:</b>\n<code>{escape(link)}</code>")
+    lines.append("\n└ Referal hisoblanishi uchun do'stingiz botdan foydalanishi kerak, ya'ni gift yoki Stars "
+                 "sotib olishi kerak.")
+    return "\n".join(lines)

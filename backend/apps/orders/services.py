@@ -16,6 +16,7 @@ from apps.gifts import catalog
 from apps.gifts.models import Gift
 from apps.notifications import messages as msg
 from apps.notifications.services import notify_admin, notify_channel, notify_user
+from apps.users import referrals
 from apps.suppliers import registry
 from apps.suppliers.base import (SupplierNoFunds, SupplierNotSent, SupplierPermanentError, SupplierRequest, SupplierResult,
                                  SupplierTemporaryError)
@@ -203,6 +204,7 @@ def _apply(oid, stid, res: SupplierResult):
             # The customer sees the result on the bot's order message itself; the report goes to the admin.
             notify_admin("order_completed", msg.admin_order_completed(o))
             notify_channel("channel_order", msg.channel_order_done(o))
+            referrals.on_order_completed(o)
             return "completed"
         if res.state == "failed":
             st.status = STx.Status.FAILED
@@ -287,6 +289,7 @@ def complete_manual(admin, order_id, reference):
         store.audit(admin, "order.complete_manual", o, reference=reference[:100])
         notify_user(o.user, "order_completed", msg.order_completed(o))  # manual: the bot is no longer watching
         notify_channel("channel_order", msg.channel_order_done(o))
+        referrals.on_order_completed(o)
         return o
 
 

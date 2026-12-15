@@ -203,3 +203,28 @@ def test_client_knows_who_shared_a_phone():
         assert await c.has_phone(u) is True
         await c.close()
     asyncio.run(go())
+
+
+def test_start_with_ref_sends_the_code_and_caches_the_token():
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        if req.url.path == "/api/bot/auth/":
+            return httpx.Response(200, json={"token": "T9"})
+        assert req.headers["authorization"] == "Bearer T9"
+        return httpx.Response(200, json={"goal": 3})
+
+    async def go():
+        c = _client(handler); u = SimpleNamespace(id=4, username="d", first_name="D")
+        await c.start_with_ref(u, "ref_1")
+        await c.call(u, "GET", "/api/user/referrals/")
+        await c.close()
+    asyncio.run(go())
+    assert json.loads(calls[0].content)["ref"] == "ref_1" and len(calls) == 2
+
+
+def test_referral_text_escapes_names_and_shows_progress():
+    t = texts.referral_text({"goal": 3, "progress": 2, "invited": 4, "rewards_sent": 1, "rewards_pending": 0,
+                             "friends": [{"name": "<b>x", "qualified": True}]}, "https://t.me/b?start=ref_1")
+    assert "2/3" in t and "&lt;b&gt;x" in t and "https://t.me/b?start=ref_1" in t and "gift yoki Stars" in t

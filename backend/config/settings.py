@@ -142,6 +142,7 @@ REST_FRAMEWORK.update({
 # ---- Stage 3 additions ----
 BOT_API_SECRET = env("BOT_API_SECRET", "")      # shared secret: bot -> backend only
 ORDER_CHANNEL_URL = env("ORDER_CHANNEL_URL", "")  # public t.me link, optional
+REFERRAL_GOAL = max(1, int(env("REFERRAL_GOAL", "3")))  # invited friends who bought something, per reward gift
 
 # Auto-confirm deposits from bank SMS forwarded by the card owner's Android phone (apps/payments/sms.py).
 # Off unless BOTH a secret and the bank sender name(s) are set.
@@ -157,6 +158,7 @@ CELERY_BEAT_SCHEDULE = {
     "check-supplier-balances": {"task": "apps.suppliers.tasks.check_supplier_balances_task", "schedule": 900.0},
     "sweep-notifications": {"task": "apps.notifications.tasks.sweep_notifications_task", "schedule": 60.0},
     "expire-deposits": {"task": "apps.payments.tasks.expire_deposits_task", "schedule": 30.0},
+    "sweep-referral-rewards": {"task": "apps.users.tasks.sweep_referral_rewards_task", "schedule": 300.0},
 }
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["resolve"] = "20/min"
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["preview"] = "60/min"

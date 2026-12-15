@@ -24,7 +24,7 @@ EMOJI_SLOTS = {
     "warn": "⚠️", "user": "🙋", "money": "💸", "min": "⬇️", "max": "⬆️", "rate": "💱", "search": "🔎",
     "bank": "🏦", "note": "📝", "no": "❌", "ban": "🚫", "work": "🛠",
     "palette": "🎨", "inbox": "📥", "broom": "🧹",
-    "gold": "🥇", "silver": "🥈", "bronze": "🥉", "medal": "🏅", "crown": "👑", "chart": "📊", "rocket": "🚀", "phone": "📱",
+    "gold": "🥇", "silver": "🥈", "bronze": "🥉", "medal": "🏅", "crown": "👑", "chart": "📊", "rocket": "🚀", "phone": "📱", "invite": "👥",
 }
 STICKER_SLOTS = ("welcome", "order_done", "deposit_done")
 _EMOJI_ID = re.compile(r"^\d{1,25}$")

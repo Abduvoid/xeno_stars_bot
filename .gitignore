@@ -17,3 +17,7 @@ logs/
 secrets/
 *.session
 *.session-journal
+
+# database copies: customer data, never commit
+backups/
+*.sqlite3

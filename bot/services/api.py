@@ -68,6 +68,13 @@ class ApiClient:
                                          "first_name": tg_user.first_name or "", "phone": phone})
         self._remember(tg_user.id, data)
 
+    async def start_with_ref(self, tg_user, ref: str):
+        """/start from an invite link: the backend links the account to the inviter only if it is brand new."""
+        data = await self._request("POST", "/api/bot/auth/", headers={"X-Bot-Secret": self._secret},
+                                   json={"telegram_id": tg_user.id, "username": tg_user.username or "",
+                                         "first_name": tg_user.first_name or "", "ref": ref})
+        self._remember(tg_user.id, data)
+
     async def call(self, tg_user, method, path, **kw):
         return await self._request(method, path, token=await self.token_for(tg_user), **kw)
 

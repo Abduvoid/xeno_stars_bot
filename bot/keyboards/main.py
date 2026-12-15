@@ -41,6 +41,7 @@ def home_kb(webapp_url: str, channel_url: str | None) -> InlineKeyboardMarkup:
         [T.btn("top", "Reyting", callback_data="nav:top"),
          T.btn("channel", "Kanal", url=channel_url) if channel_url else T.btn("help", "Yordam", callback_data="nav:help")],
         [T.btn("help", "Yordam", callback_data="nav:help")] if channel_url else None,
+        [T.btn("invite", "Do'st taklif qilish — sovg'a olish", "success", callback_data="nav:ref")],
         [T.btn("app", "Ilovani ochish", "primary", web_app=wa)] if wa else None,
     ])
 
@@ -106,3 +107,9 @@ def pay_kb(deposit_id: str) -> InlineKeyboardMarkup:
 def admin_review_kb(deposit_id: str) -> InlineKeyboardMarkup:
     return _m([[T.btn("ok", "Tasdiqlash", "success", callback_data=f"dep:ok:{deposit_id}"),
                 T.btn("cancel", "Rad etish", "danger", callback_data=f"dep:no:{deposit_id}")]])
+
+
+def referral_kb(link: str, share_text: str) -> InlineKeyboardMarkup:
+    from urllib.parse import quote
+    share = f"https://t.me/share/url?url={quote(link, safe='')}&text={quote(share_text, safe='')}"
+    return _m([[T.btn("invite", "Do'stlarga yuborish", "primary", url=share)], back_row()])

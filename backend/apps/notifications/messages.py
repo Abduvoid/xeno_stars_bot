@@ -106,3 +106,33 @@ def admin_order_alert(o, why): return f"{E('warn')} Buyurtma {o.public_id}: {esc
 def admin_sms_review(why, amount):
     return (f"{E('warn')} <b>Bank SMS avtomatik tasdiqlanmadi</b>\nSabab: {escape(why)}\n"
             f"Summa: {uzs(amount) if amount else '?'}\nTekshirib, depozitni qo'lda tasdiqlang.")
+
+
+# ------------------------------------------------------------------ referrals
+def _friend(u):
+    return f"@{escape(u.tg_username)}" if u.tg_username else escape(u.first_name or "Foydalanuvchi")
+
+
+def referral_joined(friend, progress, goal):
+    return (f"{E('user')} <b>Yangi do'st {_friend(friend)} qo'shildi!</b>\n\n"
+            "Referal hisoblanishi uchun do'stingiz botdan foydalanishi kerak, ya'ni gift, Stars yoki Premium "
+            f"sotib olishi kerak.\n\n{E('chart')} Hisoblangan do'stlar: <b>{progress}/{goal}</b>")
+
+
+def referral_qualified(friend, progress, goal):
+    head = f"{E('ok')} <b>Do'stingiz {_friend(friend)} xarid qildi va referal hisoblandi!</b>\n\n"
+    if progress == 0:
+        return head + f"{E('gift')} <b>{goal} ta do'st shartni bajardi!</b> Sovg'angiz — Telegram gift — yuborilmoqda."
+    return head + f"{E('chart')} Hisoblangan do'stlar: <b>{progress}/{goal}</b>. Yana <b>{goal - progress}</b> ta qoldi."
+
+
+def referral_reward_sent(goal):
+    return (f"{E('gift')} <b>Tabriklaymiz!</b>\n\n{goal} ta do'stingiz shartni bajardi. Sovg'a gift profilingizga "
+            "yuborildi. Yana do'stlarni taklif qilib, keyingi sovg'ani oling!")
+
+
+def admin_referral_reward(r, why):
+    u = r.user
+    who = f"@{escape(u.tg_username)}" if u.tg_username else escape(u.first_name or str(u.telegram_id))
+    return (f"{E('warn')} <b>Referal sovg'asi yuborilmadi</b>\n\nKimga: {who} (ID <code>{u.telegram_id}</code>), "
+            f"{r.number}-sovg'a\nSabab: {escape(why)}")

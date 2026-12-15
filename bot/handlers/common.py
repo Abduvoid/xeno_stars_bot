@@ -1,7 +1,7 @@
 import logging
 
 from aiogram import F, Router
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
@@ -50,10 +50,14 @@ def setup(cfg, api):
         await home(m, state)
 
     @router.message(CommandStart())
-    async def start(m: Message, state: FSMContext):
+    async def start(m: Message, state: FSMContext, command: CommandObject):
         await state.clear()
+        ref = (command.args or "").strip()
         try:
-            await api.token_for(m.from_user)  # registers the user on first contact
+            if ref.startswith("ref_"):
+                await api.start_with_ref(m.from_user, ref)
+            else:
+                await api.token_for(m.from_user)  # registers the user on first contact
         except ApiError as e:
             return await m.answer(texts.error_text(e.code), parse_mode="HTML")
         await home(m)
@@ -113,7 +117,17 @@ def setup(cfg, api):
                    InlineKeyboardMarkup(inline_keyboard=[[theme.btn("channel", "Kanalni ochish", "primary", url=url)],
                                                          kb.back_row()]))
 
-    screens = {"profile": profile, "help": help_, "top": top, "app": app, "channel": channel}
+    async def referral(event):
+        try:
+            d = await api.call(event.from_user, "GET", "/api/user/referrals/")
+        except ApiError as e:
+            return await show(event, texts.error_text(e.code), kb.back_kb())
+        me = await event.bot.me()
+        link = f"https://t.me/{me.username}?start={d['ref_code']}"
+        await show(event, texts.referral_text(d, link),
+                   kb.referral_kb(link, f"{texts.BRAND} — Stars, Premium va Gift'larni tez va qulay oling!"))
+
+    screens = {"profile": profile, "help": help_, "top": top, "app": app, "channel": channel, "ref": referral}
 
     @router.callback_query(F.data.in_({f"nav:{k}" for k in screens}))
     async def nav(c: CallbackQuery, state: FSMContext):

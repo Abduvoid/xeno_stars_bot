@@ -15,6 +15,7 @@ from apps.payments import services as payments
 from apps.orders import services as orders
 from apps.gifts import catalog as gifts
 from apps.suppliers import callbacks
+from apps.users import referrals
 
 log = logging.getLogger("starly.local_worker")
 
@@ -32,7 +33,7 @@ class Command(BaseCommand):
         while True:
             close_old_connections()
             for name, job in (("orders", orders.sweep_orders), ("deposits", payments.expire_stale),
-                              ("notifications", notifications.sweep)):
+                              ("notifications", notifications.sweep), ("referral rewards", referrals.sweep)):
                 try:
                     done = job()
                     if done:
