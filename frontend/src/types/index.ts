@@ -12,6 +12,7 @@ export type GiftList = { categories: string[]; gifts: Gift[] };
 export type OrderStatus = "processing" | "manual_processing" | "completed" | "failed";
 export type Order = { id: string; kind: "stars" | "gift" | "premium"; months: number | null; recipient_username: string; recipient_verified: boolean; quantity: number | null; gift_name: string | null; unit_price: number; total_price: number; status: OrderStatus; failure_reason: string; created_at: string; completed_at: string | null };
 export type PremiumPlans = { plans: { months: number; price: number | null }[]; admin_username: string };
+export type Referrals = { link: string; goal: number; invited: number; qualified: number; progress: number; rewards_sent: number; rewards_pending: number; friends: { name: string; qualified: boolean }[] };
 
 // ---------------- admin ----------------
 export type Paged<T> = { count: number; results: T[] };

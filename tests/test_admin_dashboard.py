@@ -261,3 +261,10 @@ def test_profile_exposes_superuser_flag(superadmin):
 
 def test_only_documented_real_adapters_are_registered_in_production_code():
     assert set(registry.ADAPTERS) == {"tgsuperstars", "fragment_uz", "telegram_gift"}
+
+
+@pytest.mark.parametrize("path", ["/api/public/settings/", "/api/public/theme/"])
+def test_app_start_reads_are_not_throttled(path):
+    from rest_framework.test import APIClient
+    c = APIClient()
+    assert {c.get(path).status_code for _ in range(45)} == {200}

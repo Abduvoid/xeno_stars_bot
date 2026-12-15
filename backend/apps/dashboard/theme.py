@@ -75,6 +75,7 @@ def update_theme(patch: dict) -> dict:
 class PublicThemeView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = []  # every app start reads this; users behind one mobile IP would lock each other out
 
     def get(self, request):
         return Response({**get_theme(), "slots": {"emoji": EMOJI_SLOTS, "stickers": list(STICKER_SLOTS)}})

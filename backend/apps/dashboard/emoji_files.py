@@ -66,6 +66,7 @@ def fetch(emoji_id: str) -> Path:
 class EmojiFileView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = []  # one request per theme emoji on the first visit; only theme ids are served
 
     def get(self, request, emoji_id):
         if emoji_id not in set(get_theme()["emoji"].values()):

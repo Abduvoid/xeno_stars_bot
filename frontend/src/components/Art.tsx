@@ -74,6 +74,50 @@ export function TrophyArt({ size = 40, className = "" }: { size?: number; classN
   );
 }
 
+/** Five-point star cut like a gem: every arm has a lit and a shaded half. */
+const FACETS: [string, string][] = [
+  ["0,-100 22.5,-31 0,0", "#FFF0B0"], ["0,-100 -22.5,-31 0,0", "#FFD25A"], ["95,-31 36,12 0,0", "#F6A21C"], ["95,-31 22.5,-31 0,0", "#FFE089"],
+  ["59,81 36,12 0,0", "#FFCA45"], ["59,81 0,38 0,0", "#D97A0C"], ["-59,81 0,38 0,0", "#F0981A"], ["-59,81 -36,12 0,0", "#C96A08"],
+  ["-95,-31 -36,12 0,0", "#FFB92E"], ["-95,-31 -22.5,-31 0,0", "#FFF3C4"],
+];
+export function GemStar({ size = 40, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="-104 -104 208 208" className={className} aria-hidden>
+      {FACETS.map(([points, fill]) => <polygon key={points} points={points} fill={fill} />)}
+      <polygon points="0,-100 22.5,-31 95,-31 36,12 59,81 0,38 -59,81 -36,12 -95,-31 -22.5,-31" fill="none" stroke="#FFF6D6" strokeWidth="4" strokeLinejoin="round" opacity=".85" />
+    </svg>
+  );
+}
+
+/** Violet box with a gold bow: the referral reward. */
+export function RewardArt({ size = 40, className = "" }: { size?: number; className?: string }) {
+  const id = useId();
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" className={className} aria-hidden>
+      <defs>
+        <linearGradient id={`${id}b`} x1="20" y1="52" x2="100" y2="112" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#A855F7" /><stop offset="1" stopColor="#4C1D95" />
+        </linearGradient>
+        <linearGradient id={`${id}l`} x1="60" y1="36" x2="60" y2="58" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#D8B4FE" /><stop offset="1" stopColor="#8B3DF0" />
+        </linearGradient>
+        <linearGradient id={`${id}g`} x1="60" y1="8" x2="60" y2="112" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFF4C7" /><stop offset=".45" stopColor="#F8C946" /><stop offset="1" stopColor="#D98A0B" />
+        </linearGradient>
+      </defs>
+      <rect x="19" y="54" width="82" height="58" rx="9" fill={`url(#${id}b)`} />
+      <rect x="25" y="62" width="7" height="42" rx="3.5" fill="#fff" opacity=".16" />
+      <rect x="52" y="54" width="16" height="58" fill={`url(#${id}g)`} />
+      <rect x="19" y="56" width="82" height="7" fill="#1E0A46" opacity=".35" />
+      <rect x="12" y="38" width="96" height="20" rx="7" fill={`url(#${id}l)`} />
+      <rect x="50" y="38" width="20" height="20" fill={`url(#${id}g)`} />
+      <path d="M60 37C50 12 24 8 23 24c-.6 10 20 14 37 13zm0 0c10-25 36-29 37-13 .6 10-20 14-37 13z" fill={`url(#${id}g)`} stroke="#B86E05" strokeWidth="1.2" />
+      <path d="M56 34c-7-13-22-17-24-10-1.4 6 12 10 24 10zm8 0c7-13 22-17 24-10 1.4 6-12 10-24 10z" fill="#B45F06" opacity=".45" />
+      <rect x="51" y="27" width="18" height="15" rx="6.5" fill="#FDE08A" stroke="#B86E05" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
 /** Brand mark + wordmark. */
 export function Logo({ size = 30, word = true }: { size?: number; word?: boolean }) {
   return (

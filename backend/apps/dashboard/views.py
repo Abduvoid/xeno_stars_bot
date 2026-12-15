@@ -37,6 +37,7 @@ class PublicSettingsView(APIView):
     """Prices come from the database, never hardcoded. No secrets here."""
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = []  # every app start reads this; users behind one mobile IP would lock each other out
 
     def get(self, request):
         data = {k: store.get_int(k) for k in PUBLIC_KEYS}

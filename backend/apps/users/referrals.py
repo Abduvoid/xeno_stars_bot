@@ -8,6 +8,7 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -127,12 +128,26 @@ def sweep() -> int:
     return sum(deliver(pk) == R.SENT for pk in due.values_list("pk", flat=True)[:20])
 
 
+def invite_link(user) -> str:
+    """Empty when Telegram cannot be reached for the bot's username: the Mini App then offers a retry."""
+    name = cache.get("bot_username")
+    if not name:
+        try:
+            name = telegram.call_api("getMe", {}).get("username", "")
+        except telegram.TelegramError:
+            name = ""
+        if name:
+            cache.set("bot_username", name, 86400)
+    return f"https://t.me/{name}?start={PREFIX}{user.telegram_id}" if name and user.telegram_id else ""
+
+
 def summary(user) -> dict:
     friends = list(User.objects.filter(referred_by=user).order_by("-id")
                    .values("tg_username", "first_name", "referral_qualified_at")[:20])
     n = qualified_count(user)
     return {
         "ref_code": f"{PREFIX}{user.telegram_id}" if user.telegram_id else "",
+        "link": invite_link(user),
         "goal": goal(),
         "invited": User.objects.filter(referred_by=user).count(),
         "qualified": n,

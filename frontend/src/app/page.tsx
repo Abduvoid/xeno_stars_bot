@@ -2,7 +2,7 @@
 import { ChevronRight, Headset, Megaphone, Plus, ShieldCheck, Wallet, Zap } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { GiftArt, Logo, PremiumArt, StarArt } from "@/components/Art";
+import { GemStar, GiftArt, Logo, PremiumArt, RewardArt, StarArt } from "@/components/Art";
 import { Ico } from "@/components/TgEmoji";
 import { Avatar } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
@@ -188,6 +188,22 @@ export default function Home() {
           <p className="text-[12px] text-white/55">Do&apos;stlaringizga Telegram sovg&apos;alari</p>
         </div>
         <ChevronRight className="relative z-[1] h-4 w-4 text-white/28" />
+      </Link>
+
+      {/* ── invite friends ── */}
+      <Link href="/invite" onClick={tap}
+        className="press shine enter enter-3 relative flex items-center gap-3.5 overflow-hidden rounded-[22px] border border-gold-400/30 p-4"
+        style={{
+          background: "radial-gradient(70% 150% at 0% 50%, rgba(168,85,247,.38) 0%, transparent 70%), radial-gradient(60% 140% at 100% 0%, rgba(245,196,81,.20) 0%, transparent 70%), linear-gradient(135deg, #1B1240 0%, #0C1327 100%)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,.09), 0 16px 36px -22px rgba(0,0,0,.9)",
+        }}>
+        <RewardArt size={54} />
+        <div className="relative z-[2] min-w-0 flex-1">
+          <p className="font-display text-[17px] font-bold">Do&apos;st taklif qiling,<br /><span className="gold-text">gift oling</span></p>
+          <p className="mt-0.5 text-[12px] text-white/60">Do&apos;stlaringiz xarid qilsa, sovg&apos;a sizga</p>
+        </div>
+        <GemStar size={20} className="twinkle absolute right-9 top-2.5" />
+        <ChevronRight className="relative z-[2] h-4 w-4 shrink-0 text-white/40" />
       </Link>
 
       {/* ── trust strip ── */}

@@ -2,7 +2,7 @@
 import { ChevronRight, Headset, Megaphone, ReceiptText, Trophy, Wallet } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { StarArt } from "@/components/Art";
+import { RewardArt, StarArt } from "@/components/Art";
 import { Ico } from "@/components/TgEmoji";
 import { Avatar, CopyButton } from "@/components/ui";
 import { MyNfts } from "@/features/market/MyNfts";
@@ -68,6 +68,7 @@ export default function ProfilePage() {
       </Winter>
 
       <div className="card enter enter-3 divide-y divide-white/[.05] overflow-hidden">
+        <Item href="/invite" title="Do'st taklif qilish" sub="Do'stlaringiz xarid qilsa, gift sizga" icon={<Ico slot="invite" size={22} fallback={<RewardArt size={24} />} />} />
         <Item href="/orders" title="Buyurtmalarim" sub="Barcha xaridlar tarixi" icon={<Ico slot="orders" size={22} fallback={<ReceiptText className="h-5 w-5 text-sky-300" />} />} />
         <Item href="/wallet" title="Hamyon" sub="To'ldirish va tranzaksiyalar" icon={<Ico slot="wallet" size={22} fallback={<Wallet className="h-5 w-5 text-emerald-300" />} />} />
         <Item href="/top" title="Reyting" sub="Top xaridorlar" icon={<Ico slot="top" size={22} fallback={<Trophy className="h-5 w-5 text-gold-400" />} />} />

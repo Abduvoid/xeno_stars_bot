@@ -123,3 +123,12 @@ def test_summary_endpoint(user):
     d = client_for(user).get("/api/user/referrals/").json()
     assert d["ref_code"] == f"ref_{user.telegram_id}" and d["invited"] == 1 and d["progress"] == 0 and d["goal"] == 3
     assert d["friends"] == [{"name": "@u80", "qualified": False}]
+
+
+def test_summary_gives_the_full_link_and_survives_telegram_being_down(user, monkeypatch):
+    def down(method, payload):
+        raise telegram.TelegramError("unreachable")
+    monkeypatch.setattr(telegram, "call_api", down)
+    assert referrals.summary(user)["link"] == ""
+    monkeypatch.setattr(telegram, "call_api", lambda m, p: {"username": "my_bot"})
+    assert referrals.summary(user)["link"] == f"https://t.me/my_bot?start=ref_{user.telegram_id}"
