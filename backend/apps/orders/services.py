@@ -6,6 +6,7 @@
     before any re-submit; an admin cannot fail an order that is still PROCESSING (a call may be in flight).
 """
 import logging
+import uuid
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -272,10 +273,37 @@ def fail_order(admin, order_id, reason, system=False):
         return o
 
 
-def complete_manual(admin, order_id, reference):
-    reference = (reference or "").strip()
+MAX_PROOF_BYTES = 10 * 1024 * 1024  # Telegram's limit for sendPhoto
+MAX_REVIEW = 500                    # a photo caption holds 1024 characters in total
+
+
+def _image_ext(f) -> str:
+    """The type comes from the content, never from the file name."""
+    head = f.read(12)
+    f.seek(0)
+    if head.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return ".webp"
+    raise ServiceError("Image must be JPG, PNG or WEBP", "bad_image")
+
+
+def _check_proof(photo, review):
+    if len(review) > MAX_REVIEW:
+        raise ServiceError("Review is too long", "review_too_long")
+    if photo is not None and photo.size > MAX_PROOF_BYTES:
+        raise ServiceError("Image is too large (max 10 MB)", "bad_image")
+    return _image_ext(photo) if photo is not None else ""
+
+
+def complete_manual(admin, order_id, reference, photo=None, review="", cost=None):
+    """`photo` (delivery screenshot) and `review` (the customer's words) are public: they go to the orders channel."""
+    reference, review = (reference or "").strip(), (review or "").strip()
     if not reference:
         raise ServiceError("A fulfilment reference is required", "reference_required")
+    ext = _check_proof(photo, review)
     with transaction.atomic():
         o = Order.objects.select_for_update(of=("self",)).select_related("gift", "user").filter(pk=order_id).first()
         if o is None:
@@ -285,11 +313,35 @@ def complete_manual(admin, order_id, reference):
         if o.status != S.MANUAL_PROCESSING:
             raise InvalidState(f"Order is {o.status}")
         o.status, o.external_id, o.completed_at = S.COMPLETED, f"manual:{reference[:100]}", timezone.now()
+        o.review, o.cost_price = review, cost
+        if photo is not None:
+            o.proof.save(f"{uuid.uuid4().hex}{ext}", photo, save=False)
         o.save()
-        store.audit(admin, "order.complete_manual", o, reference=reference[:100])
+        store.audit(admin, "order.complete_manual", o, reference=reference[:100], photo=photo is not None)
         notify_user(o.user, "order_completed", msg.order_completed(o))  # manual: the bot is no longer watching
-        notify_channel("channel_order", msg.channel_order_done(o))
+        notify_channel("channel_order", msg.channel_order_done(o, manual=True), photo=o.proof.name)
         referrals.on_order_completed(o)
+        return o
+
+
+def publish_proof(admin, order_id, photo=None, review=""):
+    """Customers write after delivery, so a completed order can still get a review and/or screenshot in the channel."""
+    review = (review or "").strip()
+    if photo is None and not review:
+        raise ServiceError("Add a photo or a review", "proof_required")
+    ext = _check_proof(photo, review)
+    with transaction.atomic():
+        o = Order.objects.select_for_update(of=("self",)).select_related("gift", "user").filter(pk=order_id).first()
+        if o is None:
+            raise ServiceError("Order not found", "not_found", 404)
+        if o.status != S.COMPLETED:
+            raise InvalidState("Only completed orders can be shown in the channel")
+        o.review = review or o.review
+        if photo is not None:
+            o.proof.save(f"{uuid.uuid4().hex}{ext}", photo, save=False)
+        o.save()
+        store.audit(admin, "order.publish_proof", o, photo=photo is not None, review=bool(review))
+        notify_channel("channel_order", msg.channel_order_proof(o), photo=o.proof.name if photo is not None else "")
         return o
 
 

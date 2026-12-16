@@ -34,6 +34,7 @@ export const ERR_UZ: Record<string, string> = {
   invalid_state: "Bu amal hozirgi holatda mumkin emas.",
   invalid_init_data: "Telegram ma'lumotlari tasdiqlanmadi.",
   network: "Tarmoq xatosi. Internetni tekshiring.",
+  invalid_cost: "Tannarxni butun son bilan kiriting, masalan 40000.",
   invalid_recipient: "Username noto'g'ri yoki foydalanuvchiga tegishli emas.",
   recipient_unconfirmed: "Username tekshirilmadi. Avval tasdiqlang.",
   invalid_quantity: "Miqdor ruxsat etilgan oraliqdan tashqarida.",
@@ -43,6 +44,9 @@ export const ERR_UZ: Record<string, string> = {
   forbidden_target: "Bu hisobni bu yerdan o'zgartirib bo'lmaydi.",
   gift_in_use: "Bu giftga buyurtmalar bor. O'chirish o'rniga mavjud emas deb belgilang.",
   card_in_use: "Bu kartaga depozitlar bog'langan. O'chirish o'rniga o'chirib qo'ying (faol emas).",
+  bad_image: "Rasm yaroqsiz (JPG, PNG yoki WEBP, 10 MB gacha).",
+  review_too_long: "Mijoz fikri juda uzun (500 belgigacha).",
+  proof_required: "Rasm yuklang yoki mijoz fikrini yozing.",
   reference_required: "Yetkazish havolasi yoki ID kiritilishi shart.",
   idempotency_conflict: "So'rov o'zgargan. Sahifani yangilab qayta urinib ko'ring.",
 };

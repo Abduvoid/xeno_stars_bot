@@ -1,12 +1,13 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
-import { Search, ShieldAlert } from "lucide-react";
+import { ImagePlus, Search, ShieldAlert, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { api, ApiError, ERR_UZ } from "@/services/api";
+import { parseAmount, uzs } from "@/services/format";
 import type { AdminOrder, Paged } from "@/types";
 
 /** Admin screens show the server's own message when there is no Uzbek text for a code. */
@@ -75,17 +76,6 @@ export function SearchBox({ onSearch, placeholder = "Qidirish: @username, Telegr
   );
 }
 
-export function Stat({ label, value, hint, tone = "default", href }: { label: string; value: ReactNode; hint?: string; tone?: "default" | "gold" | "warn"; href?: string }) {
-  const body = (
-    <div className={`glass h-full p-4 ${tone === "warn" ? "border-amber-400/30" : ""}`}>
-      <p className="text-xs text-white/55">{label}</p>
-      <p className={`mt-1 text-xl font-semibold ${tone === "gold" ? "gold-text" : tone === "warn" ? "text-amber-300" : ""}`}>{value}</p>
-      {hint && <p className="mt-0.5 text-[11px] text-white/40">{hint}</p>}
-    </div>
-  );
-  return href ? <Link href={href} className="block">{body}</Link> : body;
-}
-
 /** Paged list against a `{count, results}` admin endpoint. Changing `path` restarts from the first page. */
 export function usePaged<T>(path: string, limit = 30) {
   const [items, setItems] = useState<T[]>([]);
@@ -110,26 +100,61 @@ export function MoreButton({ shown, count, loading, onMore }: { shown: number; c
   return <button className="btn-ghost w-full text-sm" disabled={loading} onClick={onMore}>Ko&apos;proq ({shown}/{count})</button>;
 }
 
-type DialogField = { name: string; label: string; type?: "text" | "number"; placeholder?: string; required?: boolean };
-export type DialogSpec = { title: string; text?: string; fields?: DialogField[]; confirm: string; danger?: boolean; run: (values: Record<string, string>) => Promise<void> };
+type DialogField = { name: string; label: string; type?: "text" | "number" | "textarea" | "image"; placeholder?: string; hint?: string; required?: boolean; maxLength?: number };
+export type DialogSpec = { title: string; text?: string; fields?: DialogField[]; confirm: string; danger?: boolean; run: (values: Record<string, string>, files: Record<string, File>) => Promise<void> };
+
+/** Picks one picture and shows exactly what will be sent. */
+function ImageField({ file, onChange }: { file?: File; onChange: (f: File | null) => void }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!file) { setUrl(""); return; }
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  if (file && url)
+    return (
+      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-ink-950">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt="Tanlangan rasm" className="mx-auto max-h-56 object-contain" />
+        <button type="button" aria-label="Rasmni olib tashlash" onClick={() => onChange(null)} className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/75"><X className="h-4 w-4" /></button>
+      </div>
+    );
+  return (
+    <label className="press flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-gold-400/45 bg-gold-400/[.06] px-4 py-5 font-medium text-gold-200">
+      <ImagePlus className="h-5 w-5" />Skrinshot tanlash
+      <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { onChange(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+    </label>
+  );
+}
 
 /** Confirmation sheet. window.prompt/confirm are unreliable inside Telegram, so every admin action uses this. */
 export function ActionDialog({ spec, onClose }: { spec: DialogSpec | null; onClose: () => void }) {
   const [values, setValues] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<Record<string, File>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { setValues({}); setErr(""); setBusy(false); }, [spec]);
-  const missing = spec?.fields?.some((f) => f.required && !values[f.name]?.trim());
+  useEffect(() => { setValues({}); setFiles({}); setErr(""); setBusy(false); }, [spec]);
+  const missing = spec?.fields?.some((f) => f.required && (f.type === "image" ? !files[f.name] : !values[f.name]?.trim()));
   if (typeof document === "undefined") return null;
   return createPortal(
     <AnimatePresence>
       {spec && (
         <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !busy && onClose()}>
-          <motion.div className="glass w-full max-w-md space-y-3 rounded-b-none bg-navy-900/95 p-5 sm:rounded-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+          <motion.div className="glass max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-b-none bg-navy-900/95 p-5 sm:rounded-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
             initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} onClick={(e) => e.stopPropagation()}>
             <p className="font-display text-lg font-bold">{spec.title}</p>
             {spec.text && <p className="text-sm text-white/70">{spec.text}</p>}
-            {spec.fields?.map((f) => (
+            {spec.fields?.map((f) => f.type === "image" ? (
+              <div key={f.name} className="space-y-1.5 text-sm"><p className="text-white/60">{f.label}</p>
+                <ImageField file={files[f.name]} onChange={(file) => setFiles(({ [f.name]: _, ...rest }) => (file ? { ...rest, [f.name]: file } : rest))} />
+                {f.hint && <p className="text-xs leading-snug text-amber-200/80">{f.hint}</p>}</div>
+            ) : f.type === "textarea" ? (
+              <label key={f.name} className="block space-y-1.5 text-sm"><span className="text-white/60">{f.label}</span>
+                <textarea className="input resize-none" rows={3} maxLength={f.maxLength} placeholder={f.placeholder}
+                  value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />
+                {f.hint && <span className="block text-xs leading-snug text-white/45">{f.hint}</span>}</label>
+            ) : (
               <label key={f.name} className="block space-y-1 text-sm"><span className="text-white/60">{f.label}</span>
                 <input className="input" inputMode={f.type === "number" ? "numeric" : undefined} placeholder={f.placeholder}
                   value={values[f.name] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} /></label>
@@ -140,8 +165,8 @@ export function ActionDialog({ spec, onClose }: { spec: DialogSpec | null; onClo
               <button className={`flex-1 ${spec.danger ? "btn-ghost !border-rose-400/40 !bg-rose-500/20 text-rose-200" : "btn-primary"}`} disabled={busy || missing}
                 onClick={async () => {
                   setBusy(true); setErr("");
-                  try { await spec.run(values); onClose(); } catch (e) { setErr(adminErr(e)); setBusy(false); }
-                }}>{busy ? "…" : spec.confirm}</button>
+                  try { await spec.run(values, files); onClose(); } catch (e) { setErr(adminErr(e)); setBusy(false); }
+                }}>{busy ? "Yuborilmoqda…" : spec.confirm}</button>
             </div>
           </motion.div>
         </motion.div>
@@ -155,3 +180,15 @@ export const who = (u: { tg_username: string; telegram_id: number | null }) => (
 
 export const orderTitle = (o: Pick<AdminOrder, "kind" | "quantity" | "months" | "gift_name">) =>
   o.kind === "stars" ? `${o.quantity} Stars` : o.kind === "premium" ? `Premium ${o.months} oy` : o.gift_name ?? "Gift";
+
+/** What a delivered order cost us: without it the order is left out of the profit. */
+export const costDialog = (o: Pick<AdminOrder, "id" | "kind" | "quantity" | "months" | "gift_name" | "total_price">, onDone: (r: AdminOrder) => void): DialogSpec => ({
+  title: "Tannarx kiritish", confirm: "Saqlash",
+  text: `${orderTitle(o)} mijozga ${uzs(o.total_price)}ga sotildi. Uni yetkazish sizga necha so'mga tushdi?`,
+  fields: [{ name: "cost", label: "Tannarx (so'm)", type: "number", placeholder: "Masalan: 40 000", required: true }],
+  run: async (v) => {
+    const cost = parseAmount(v.cost);
+    if (cost === null) throw new ApiError("invalid_cost", "", 400);
+    onDone(await api<AdminOrder>(`/api/admin/orders/${o.id}/cost/`, { method: "POST", body: { cost } }));
+  },
+});

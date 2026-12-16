@@ -12,7 +12,7 @@ from django.db import close_old_connections
 
 from apps.notifications import services as notifications
 from apps.payments import services as payments
-from apps.orders import services as orders
+from apps.orders import costs, services as orders
 from apps.gifts import catalog as gifts
 from apps.suppliers import callbacks
 from apps.users import referrals
@@ -28,7 +28,7 @@ class Command(BaseCommand):
         parser.add_argument("--once", action="store_true", help="run one sweep and exit")
 
     def handle(self, *args, interval, once, **opts):
-        last_balance = last_gifts = 0.0
+        last_balance = last_gifts = last_costs = 0.0
         self.stdout.write(f"local worker: sweeping every {interval}s")
         while True:
             close_old_connections()
@@ -40,6 +40,12 @@ class Command(BaseCommand):
                         log.info("%s sweep: %s", name, done)
                 except Exception:  # keep the loop alive; the next sweep retries
                     log.exception("%s sweep failed", name)
+            if not once and time.monotonic() - last_costs > 60:
+                last_costs = time.monotonic()
+                try:
+                    costs.fill()
+                except Exception:
+                    log.exception("order costs failed")
             if time.monotonic() - last_balance > 900:
                 last_balance = time.monotonic()
                 try:

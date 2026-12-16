@@ -11,12 +11,13 @@ class TelegramError(Exception):
         self.permanent, self.retry_after = permanent, retry_after
 
 
-def call_api(method: str, payload: dict):
+def call_api(method: str, payload: dict, files: dict | None = None):
     token = settings.BOT_TOKEN
     if not token:
         raise TelegramError("BOT_TOKEN not configured", permanent=True)
     try:
-        r = httpx.post(f"https://api.telegram.org/bot{token}/{method}", json=payload, timeout=10)
+        body = {"data": payload, "files": files, "timeout": 60} if files else {"json": payload, "timeout": 10}
+        r = httpx.post(f"https://api.telegram.org/bot{token}/{method}", **body)
         data = r.json()
     except (httpx.HTTPError, ValueError):
         raise TelegramError("telegram unreachable")  # never include the URL: it contains the token
@@ -40,3 +41,14 @@ def send_message(chat_id: int, text: str):
         if not e.permanent or not str(e).startswith("400") or not _TG_EMOJI.search(text):
             raise
         return call_api("sendMessage", {**payload, "text": _TG_EMOJI.sub(lambda m: m.group(1), text)})
+
+
+def send_photo(chat_id: int, path, caption: str):
+    payload = {"chat_id": chat_id, "caption": caption, "parse_mode": "HTML"}
+    files = {"photo": (path.name, path.read_bytes())}
+    try:
+        return call_api("sendPhoto", payload, files)
+    except TelegramError as e:
+        if not e.permanent or not str(e).startswith("400") or not _TG_EMOJI.search(caption):
+            raise
+        return call_api("sendPhoto", {**payload, "caption": _TG_EMOJI.sub(lambda m: m.group(1), caption)}, files)

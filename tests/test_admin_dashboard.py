@@ -71,7 +71,7 @@ def test_stats_reflect_real_rows(staff, funded, other, card):
     assert r["orders"]["held"] == 5_000
     assert r["orders"]["refunded"] == 7_000
     assert r["orders"]["by_status"]["manual_processing"] == 1
-    assert r["orders"]["by_kind"]["stars"] == {"count": 2, "sales": 57_000}
+    assert r["orders"]["by_kind"]["stars"] == {"count": 2, "sales": 57_000, "profit": 0}  # cost unknown: no profit claimed
     assert r["deposits"]["under_review"] == 1
     assert r["wallets"]["total_balance"] == 1_000_000
     assert len(r["series"]) == 7 and r["series"][-1]["sales"] == 57_000

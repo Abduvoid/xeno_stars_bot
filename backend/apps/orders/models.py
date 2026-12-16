@@ -27,10 +27,13 @@ class Order(models.Model):
     gift = models.ForeignKey("gifts.Gift", null=True, blank=True, on_delete=models.PROTECT)
     unit_price = models.BigIntegerField()
     total_price = models.BigIntegerField()
+    cost_price = models.BigIntegerField(null=True, blank=True)  # what it cost us in so'm; NULL = not known (orders.costs)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PROCESSING)
     supplier = models.ForeignKey("suppliers.Supplier", null=True, blank=True, on_delete=models.SET_NULL)
     external_id = models.CharField(max_length=128, blank=True)
     failure_reason = models.CharField(max_length=255, blank=True)
+    proof = models.FileField(upload_to="proofs/%Y/%m/", blank=True)  # admin's delivery screenshot, posted to the channel
+    review = models.CharField(max_length=500, blank=True)            # the customer's own words, posted to the channel
     idempotency_key = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

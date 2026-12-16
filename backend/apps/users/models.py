@@ -33,6 +33,7 @@ class ReferralReward(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     gift_ref = models.CharField(max_length=64, blank=True)
     star_count = models.PositiveIntegerField(null=True, blank=True)
+    cost_price = models.BigIntegerField(null=True, blank=True)  # so'm, see orders.costs
     note = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

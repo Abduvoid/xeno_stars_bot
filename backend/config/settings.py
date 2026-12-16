@@ -158,6 +158,7 @@ CELERY_BEAT_SCHEDULE = {
     "check-supplier-balances": {"task": "apps.suppliers.tasks.check_supplier_balances_task", "schedule": 900.0},
     "sweep-notifications": {"task": "apps.notifications.tasks.sweep_notifications_task", "schedule": 60.0},
     "expire-deposits": {"task": "apps.payments.tasks.expire_deposits_task", "schedule": 30.0},
+    "fill-order-costs": {"task": "apps.orders.tasks.fill_costs_task", "schedule": 60.0},
     "sweep-referral-rewards": {"task": "apps.users.tasks.sweep_referral_rewards_task", "schedule": 300.0},
 }
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["resolve"] = "20/min"

@@ -1,11 +1,12 @@
 import logging
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from . import telegram
+from . import messages, telegram
 from .models import Notification
 
 log = logging.getLogger(__name__)
@@ -13,8 +14,8 @@ MAX_ATTEMPTS = 8
 CLAIM = timedelta(minutes=2)  # if the sender dies mid-way, the message is retried after this
 
 
-def _create(chat_id, kind, text, user=None):
-    n = Notification.objects.create(chat_id=chat_id, user=user, kind=kind, text=text[:4000])
+def _create(chat_id, kind, text, user=None, photo=""):
+    n = Notification.objects.create(chat_id=chat_id, user=user, kind=kind, text=text[:4000], photo=photo)
     transaction.on_commit(lambda: _kick(n.id))
     return n
 
@@ -37,11 +38,11 @@ def notify_admin(kind, text):
         return _create(int(settings.ADMIN_TELEGRAM_ID), kind, text)
 
 
-def notify_channel(kind, text):
+def notify_channel(kind, text, photo=""):
     """Public proof post in the orders channel (ORDER_CHANNEL_ID, numeric -100… id). The bot must be a channel admin."""
     cid = str(settings.ORDER_CHANNEL_ID or "").strip()
     if cid.lstrip("-").isdigit():
-        return _create(int(cid), kind, text)
+        return _create(int(cid), kind, text, photo=photo)
 
 
 def deliver(notification_id) -> str:
@@ -53,12 +54,18 @@ def deliver(notification_id) -> str:
         return "not_due" if pending.exists() else "skipped"
     n = Notification.objects.get(pk=notification_id)
     try:
-        telegram.send_message(n.chat_id, n.text)
+        photo = Path(settings.MEDIA_ROOT) / n.photo if n.photo else None
+        if photo and photo.is_file():
+            telegram.send_photo(n.chat_id, photo, n.text)
+        else:
+            telegram.send_message(n.chat_id, n.text)
     except telegram.TelegramError as e:
         n.attempts += 1
         n.last_error = str(e)[:255]
         if e.permanent or n.attempts >= MAX_ATTEMPTS:
             n.status = Notification.Status.FAILED
+            if n.kind == "channel_order":  # otherwise nobody notices that the channel went quiet
+                notify_admin("channel_failed", messages.admin_channel_failed(n.last_error))
         else:
             n.next_attempt_at = timezone.now() + timedelta(seconds=e.retry_after or min(30 * 2 ** n.attempts, 3600))
         n.save()

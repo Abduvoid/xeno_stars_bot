@@ -8,6 +8,7 @@ KEYS = (
     "supplier_low_balance",
     "nft_fee_percent", "min_withdrawal", "nft_transfer_stars",
     "gift_markup_percent",
+    "ton_cost_uzs",  # what 1 TON really costs the admin; unset or 0 = use the official rate
 )
 DEFAULTS = dict.fromkeys(KEYS)  # kept for callers that iterate keys
 

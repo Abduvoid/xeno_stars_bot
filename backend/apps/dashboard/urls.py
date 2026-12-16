@@ -7,6 +7,7 @@ urlpatterns = [
     path("api/public/settings/", views.PublicSettingsView.as_view()),
     path("api/admin/settings/", views.SettingsView.as_view()),
     path("api/admin/stats/", a.StatsView.as_view()),
+    path("api/admin/funds/", a.FundsView.as_view()),
     path("api/admin/users/", a.UserListView.as_view()),
     path("api/admin/users/<int:pk>/", a.UserDetailView.as_view()),
     path("api/admin/broadcast-targets/", a.BroadcastTargetsView.as_view()),

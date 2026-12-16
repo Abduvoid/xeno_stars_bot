@@ -83,7 +83,7 @@ def _mask(name: str) -> str:
     return name[:3] + "***" if len(name) > 4 else name[:1] + "***"
 
 
-def channel_order_done(o):
+def channel_order_done(o, manual=False):
     """Proof post for the orders channel. Usernames are masked: the channel is public."""
     u = o.user
     buyer = escape(u.first_name) if u.first_name else (f"@{escape(_mask(u.tg_username))}" if u.tg_username else "Mijoz")
@@ -93,7 +93,24 @@ def channel_order_done(o):
             f"{E('profile')} Xaridor: {buyer}\n"
             f"{E('money')} Summa: <b>{uzs(o.total_price)}</b>\n"
             f"{E('fire')} Holat: <b>Muvaffaqiyatli</b>\n\n"
-            f"{E('star')} @rmr_service_app orqali bir necha soniyada!")
+            + _review(o)
+            + (f"{E('star')} Siz ham buyurtma bering: @rmr_service_app" if manual
+               else f"{E('star')} @rmr_service_app orqali bir necha soniyada!"))
+
+
+def _review(o):
+    return f"{E('help')} <b>Mijoz fikri:</b>\n<blockquote>{escape(o.review)}</blockquote>\n\n" if o.review else ""
+
+
+def channel_order_proof(o):
+    """A later post about an order that is already complete: the customer's review and/or a screenshot."""
+    return (f"{E('ok')} <b>Yetkazilgan buyurtma</b>\n\n"
+            f"{E('receipt')} {_what(o)} → @{escape(_mask(o.recipient_username))}\n\n"
+            + _review(o) + f"{E('star')} Siz ham buyurtma bering: @rmr_service_app")
+
+
+def admin_channel_failed(why):
+    return f"{E('warn')} <b>Kanalga xabar chiqmadi</b>\nSabab: {escape(why)}"
 
 
 def admin_order_manual(o, reason=""):

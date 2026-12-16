@@ -4,11 +4,13 @@ Rules: staff may read; only the superadmin changes roles, blocks users, adjusts 
 Every balance change goes through the wallet ledger (atomic, row-locked, idempotent). Nothing here can mark an
 order delivered: order state changes stay in apps.orders.services.
 """
+import logging
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Sum, Value
+from django.core.cache import cache
+from django.db.models import Count, F, IntegerField, Min, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from rest_framework import serializers
@@ -16,13 +18,14 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.notifications import messages as msg
+from apps.market.models import Listing
+from apps.notifications import messages as msg, telegram
 from apps.notifications.services import notify_user
 from apps.orders.models import Order
 from apps.payments.models import Deposit
-from apps.suppliers import registry
+from apps.suppliers import fragment_uz, registry
 from apps.suppliers.models import Supplier, SupplierTransaction
-from apps.users.models import User
+from apps.users.models import ReferralReward, User
 from apps.users.permissions import IsStaffUser, IsSuperAdmin
 from apps.wallet import services as wallet
 from apps.wallet.errors import ServiceError
@@ -30,6 +33,7 @@ from apps.wallet.models import Wallet, WalletTransaction
 from . import store
 from .models import AuditLog
 
+log = logging.getLogger(__name__)
 OS, DS = Order.Status, Deposit.Status
 MAX_DAYS = 366
 
@@ -51,19 +55,24 @@ def _sum(qs, field="amount"):
 
 # ---------------------------------------------------------------- statistics
 class StatsView(APIView):
-    """Real figures from the database. 'sales' is what customers paid for completed orders: it is not profit,
-    because supplier cost is not recorded until a real supplier is connected."""
+    """Real figures from the database. 'sales' is what customers paid for completed orders.
+    Profit counts only orders whose cost is known (orders.costs); the others are listed under profit.missing."""
     permission_classes = [IsStaffUser]
 
     def get(self, request):
-        try:
-            days = int(request.query_params.get("days", 30))
-        except ValueError:
-            raise ServiceError("days must be an integer", "bad_request")
-        if not 1 <= days <= MAX_DAYS:
-            raise ServiceError(f"days must be between 1 and {MAX_DAYS}", "bad_request")
         tz = ZoneInfo(settings.TIME_ZONE)
         today = timezone.now().astimezone(tz).date()
+        raw = request.query_params.get("days", "30")
+        if raw == "all":
+            first = User.objects.aggregate(d=Min("date_joined"))["d"]
+            days = max(1, (today - first.astimezone(tz).date()).days + 1)
+        else:
+            try:
+                days = int(raw)
+            except ValueError:
+                raise ServiceError("days must be an integer or 'all'", "bad_request")
+            if not 1 <= days <= MAX_DAYS:
+                raise ServiceError(f"days must be between 1 and {MAX_DAYS}", "bad_request")
         start_day = today - timedelta(days=days - 1)
         since = timezone.make_aware(timezone.datetime.combine(start_day, timezone.datetime.min.time()), tz)
 
@@ -72,11 +81,22 @@ class StatsView(APIView):
         orders_period = Order.objects.filter(created_at__gte=since)
 
         by_status = dict(Order.objects.values_list("status").annotate(n=Count("id")))
-        by_kind = {k: {"count": 0, "sales": 0} for k in Order.Kind.values}
+        priced, unpriced = completed.filter(cost_price__isnull=False), completed.filter(cost_price__isnull=True)
+        gain = F("total_price") - F("cost_price")
+        by_kind = {k: {"count": 0, "sales": 0, "profit": 0} for k in Order.Kind.values}
         for row in completed.values("kind").annotate(n=Count("id"), s=Sum("total_price")):
-            by_kind[row["kind"]] = {"count": row["n"], "sales": row["s"]}
+            by_kind[row["kind"]].update(count=row["n"], sales=row["s"])
+        for row in priced.values("kind").annotate(p=Sum(gain)):
+            by_kind[row["kind"]]["profit"] = row["p"]
 
-        series = {start_day + timedelta(days=i): {"sales": 0, "orders": 0, "deposits": 0} for i in range(days)}
+        sales_known, cost = _sum(priced, "total_price"), _sum(priced, "cost_price")
+        nft_fees = _sum(Listing.objects.filter(status=Listing.Status.COMPLETED, closed_at__gte=since), "fee")
+        gifts_given = _sum(ReferralReward.objects.filter(status=ReferralReward.Status.SENT, sent_at__gte=since), "cost_price")
+        net = sales_known - cost + nft_fees - gifts_given
+
+        series = {start_day + timedelta(days=i): {"sales": 0, "profit": 0, "orders": 0, "deposits": 0} for i in range(days)}
+        for row in priced.annotate(d=TruncDate("completed_at", tzinfo=tz)).values("d").annotate(p=Sum(gain)):
+            series[row["d"]]["profit"] = row["p"]
         for row in completed.annotate(d=TruncDate("completed_at", tzinfo=tz)).values("d").annotate(s=Sum("total_price")):
             series[row["d"]]["sales"] = row["s"]
         for row in orders_period.annotate(d=TruncDate("created_at", tzinfo=tz)).values("d").annotate(n=Count("id")):
@@ -87,8 +107,19 @@ class StatsView(APIView):
         return Response({
             "days": days, "since": since.isoformat(),
             "users": {"total": User.objects.count(), "new": User.objects.filter(date_joined__gte=since).count(),
-                      "blocked": User.objects.filter(is_blocked=True).count()},
-            "wallets": {"total_balance": _sum(Wallet.objects.all(), "balance")},
+                      "blocked": User.objects.filter(is_blocked=True).count(),
+                      "buyers": completed.values("user").distinct().count()},
+            "wallets": {"total_balance": _sum(Wallet.objects.all(), "balance"),
+                        "adjusted": _sum(WalletTransaction.objects.filter(
+                            tx_type=WalletTransaction.Type.ADJUSTMENT, created_at__gte=since))},
+            "profit": {
+                "net": net, "sales": sales_known, "cost": cost, "nft_fees": nft_fees, "referral_gifts": gifts_given,
+                "missing": {"count": unpriced.count(), "sales": _sum(unpriced, "total_price"),
+                            "orders": [{"id": o.public_id, "kind": o.kind, "quantity": o.quantity, "months": o.months,
+                                        "gift_name": o.gift.name if o.gift_id else None, "total_price": o.total_price,
+                                        "recipient_username": o.recipient_username}
+                                       for o in unpriced.select_related("gift")[:10]]},
+            },
             "deposits": {"approved_sum": _sum(approved), "approved_count": approved.count(),
                          "under_review": Deposit.objects.filter(status=DS.UNDER_REVIEW).count(),
                          "pending": Deposit.objects.filter(status=DS.PENDING).count()},
@@ -103,6 +134,32 @@ class StatsView(APIView):
             },
             "series": [{"date": d.isoformat(), **v} for d, v in sorted(series.items())],
         })
+
+
+class FundsView(APIView):
+    """What the shop can still deliver: TON for Stars/Premium and the bot's own Stars for gifts. None = unavailable.
+    Read live from the suppliers, so it is separate from the statistics and remembered for a minute."""
+    permission_classes = [IsStaffUser]
+
+    def get(self, request):
+        data = cache.get("admin:funds")
+        if data is None:
+            data = {"ton": None, "stars_left": None, "bot_stars": None}
+            if settings.FRAGMENTAPI_UZ_KEY:
+                try:
+                    api = fragment_uz.FragmentUzSupplier()
+                    ton = fragment_uz._dec(api._post("/wallet/balance", {}).get("balance_ton"))
+                    data["ton"] = float(ton)
+                    per_1000 = fragment_uz._dec(api._post("/stars/pricing", {"amount": 1000})["price"]["ton"])
+                    data["stars_left"] = max(0, int((ton - fragment_uz.GAS_MARGIN) * 1000 / per_1000))
+                except Exception as e:
+                    log.warning("supplier balance unavailable: %s", type(e).__name__)
+            try:
+                data["bot_stars"] = telegram.call_api("getMyStarBalance", {})["amount"]
+            except Exception as e:
+                log.warning("bot Star balance unavailable: %s", type(e).__name__)
+            cache.set("admin:funds", data, 60)
+        return Response(data)
 
 
 # ---------------------------------------------------------------- users

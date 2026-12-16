@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 
 from apps.users.permissions import IsStaffUser
 from apps.wallet.errors import ServiceError
-from . import services
+from . import costs, services
 from .models import Order
 
 
@@ -25,10 +25,14 @@ class AdminOrderSerializer(OrderSerializer):
     supplier_name = serializers.CharField(source="supplier.name", default=None)
     attempts = serializers.SerializerMethodField()
     last_error = serializers.SerializerMethodField()
+    has_proof = serializers.SerializerMethodField()
 
     class Meta(OrderSerializer.Meta):
         fields = OrderSerializer.Meta.fields + ["user_id", "telegram_id", "tg_username", "supplier_name", "external_id",
-                                                "attempts", "last_error"]
+                                                "attempts", "last_error", "has_proof", "review", "cost_price"]
+
+    def get_has_proof(self, o):
+        return bool(o.proof)
 
     def _txs(self, o):
         return list(o.supplier_txs.all())  # prefetched by the admin list
@@ -131,7 +135,26 @@ class AdminCompleteView(APIView):
     permission_classes = [IsStaffUser]
 
     def post(self, request, pk):
-        o = services.complete_manual(request.user, _order_pk(pk), str(request.data.get("reference", "")))
+        cost = str(request.data.get("cost") or "").strip()  # optional; form data arrives as text
+        o = services.complete_manual(request.user, _order_pk(pk), str(request.data.get("reference", "")),
+                                     photo=request.FILES.get("photo"), review=str(request.data.get("review", "")),
+                                     cost=costs.check_cost(int(cost) if cost.isascii() and cost.isdigit() else None) if cost else None)
+        return Response(AdminOrderSerializer(o).data)
+
+
+class AdminCostView(APIView):
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk):
+        return Response(AdminOrderSerializer(costs.set_cost(request.user, _order_pk(pk), request.data.get("cost"))).data)
+
+
+class AdminProofView(APIView):
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk):
+        o = services.publish_proof(request.user, _order_pk(pk), photo=request.FILES.get("photo"),
+                                   review=str(request.data.get("review", "")))
         return Response(AdminOrderSerializer(o).data)
 
 

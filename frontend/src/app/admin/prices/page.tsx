@@ -15,6 +15,7 @@ const FIELDS: [string, string][] = [
   ["premium_1m_price", "Premium 1 oy"], ["premium_3m_price", "Premium 3 oy"], ["premium_6m_price", "Premium 6 oy"], ["premium_12m_price", "Premium 12 oy"],
   ["min_deposit", "Minimal depozit"], ["max_deposit", "Maksimal depozit"], ["supplier_low_balance", "Supplier balansi ogohlantirish chegarasi"],
   ["nft_fee_percent", "NFT bozor komissiyasi (%)"], ["min_withdrawal", "Minimal pul yechish (so'm)"], ["nft_transfer_stars", "NFT o'tkazish to'lovi (Stars)"], ["gift_markup_percent", "Gift ustamasi (%)"],
+  ["ton_cost_uzs", "1 TON sizga necha so'mga tushadi (0 = avtomatik kurs)"],
 ];
 const num = (raw: string) => { const n = parseAmount(raw); if (n === null) throw new ApiError("bad_number", "Butun musbat son kiriting.", 400); return n; };
 
