@@ -21,3 +21,7 @@ secrets/
 # database copies: customer data, never commit
 backups/
 *.sqlite3
+
+# customer receipts/avatars copied in for the server move: never commit
+/media/
+/import/

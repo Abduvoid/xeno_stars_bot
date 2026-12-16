@@ -15,7 +15,7 @@ from apps.payments import services as payments
 from apps.orders import costs, services as orders
 from apps.gifts import catalog as gifts
 from apps.suppliers import callbacks
-from apps.users import referrals
+from apps.users import recipients, referrals
 
 log = logging.getLogger("starly.local_worker")
 
@@ -28,7 +28,7 @@ class Command(BaseCommand):
         parser.add_argument("--once", action="store_true", help="run one sweep and exit")
 
     def handle(self, *args, interval, once, **opts):
-        last_balance = last_gifts = last_costs = 0.0
+        last_balance = last_gifts = last_costs = last_avatars = 0.0
         self.stdout.write(f"local worker: sweeping every {interval}s")
         while True:
             close_old_connections()
@@ -52,6 +52,15 @@ class Command(BaseCommand):
                     callbacks.check_balances()
                 except Exception:
                     log.exception("balance check failed")
+            # every 10 min, not daily: the size cap must bite before a flood of public lookups fills the disk
+            if not once and time.monotonic() - last_avatars > 600:
+                last_avatars = time.monotonic()
+                try:
+                    removed = recipients.prune_avatars()
+                    if removed:
+                        log.info("avatar cache: removed %s", removed)
+                except Exception:
+                    log.exception("avatar prune failed")
             if not once and time.monotonic() - last_gifts > 3600:
                 last_gifts = time.monotonic()
                 try:

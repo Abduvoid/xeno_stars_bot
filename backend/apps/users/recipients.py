@@ -19,6 +19,10 @@ from apps.notifications import telegram
 log = logging.getLogger(__name__)
 USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{4,31}$")
 AVATAR_MAX_AGE = 86400  # 1 day
+# The avatar cache only grows: the public lookup stores a picture for any username it is asked about.
+# An avatar still in use is re-downloaded at least every AVATAR_MAX_AGE, so one untouched for this long is not.
+AVATAR_KEEP_SECONDS = 3 * 86400
+AVATAR_DIR_CAP = 200 * 1024 * 1024  # hard ceiling (bytes) on avatars/, whatever their age
 _TME_UA = {"User-Agent": "Mozilla/5.0 (compatible)"}
 
 
@@ -39,6 +43,31 @@ def _avatar_dir() -> Path:
     d = Path(settings.MEDIA_ROOT) / "avatars"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def prune_avatars(now: float | None = None) -> int:
+    """Delete cached avatars not refreshed for AVATAR_KEEP_SECONDS, then the oldest while avatars/ is over
+    AVATAR_DIR_CAP. A deleted avatar is fetched again on the next lookup. Touches nothing outside avatars/:
+    receipts and delivery proofs are records, not a cache. Returns how many files were removed."""
+    now = time.time() if now is None else now
+    files = []
+    for p in _avatar_dir().iterdir():
+        try:
+            st = p.stat()
+        except FileNotFoundError:  # replaced or removed meanwhile
+            continue
+        if p.is_file():
+            files.append((st.st_mtime, st.st_size, p))
+    files.sort(key=lambda f: f[0])  # oldest first
+    total = sum(size for _, size, _ in files)
+    removed = 0
+    for mtime, size, p in files:
+        if now - mtime <= AVATAR_KEEP_SECONDS and total <= AVATAR_DIR_CAP:
+            break  # everything after this one is newer, and the folder is within the cap
+        p.unlink(missing_ok=True)
+        total -= size
+        removed += 1
+    return removed
 
 
 def _fetch_avatar(username: str, file_id: str) -> bool:

@@ -1,0 +1,151 @@
+# RMR STARS on the shared VPS (aligo-server, /opt/xeno-stars), in "laptop mode" on Postgres:
+# tasks run inline after commit (CELERY_EAGER=1) and `run_local_worker` does the sweeps, exactly as on
+# the laptop, so there is no Redis/Celery here. TLS and routing: the shared aligo-nginx-1 proxy
+# (deploy/nginx/rmrstars.conf), reached over the external `aligo_default` network.
+#
+#   cd /opt/xeno-stars
+#   docker compose -f deploy/docker-compose.server.yml up -d --build            # db, backend, Mini App
+#   docker compose -f deploy/docker-compose.server.yml --profile live up -d     # + bot and worker
+#
+# The bot and worker sit behind the `live` profile: a second copy of the bot polling the same token
+# (e.g. the laptop) breaks both, so they are started only when this server is the one in charge.
+#
+# Service names carry a xeno- prefix because backend and web also join aligo_default, where other
+# projects already have services called "backend", "frontend" and "web": a bare name there could
+# resolve to someone else's container.
+name: xeno-stars
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }   # the disk is shared and nearly full
+
+services:
+  xeno-db:
+    image: postgres:16-alpine
+    env_file: ../.env            # POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+
+  # Daily pg_dump into /opt/xeno-stars/backups, 14 days kept. Same disk as the database: this covers
+  # mistakes (a bad import, a wrong admin action), not the loss of the server; copy them elsewhere too.
+  # Restore: pg_restore --clean -h xeno-db -U rmr -d rmr /backups/<file>.dump
+  xeno-backup:
+    image: postgres:16-alpine
+    env_file: ../.env
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        trap exit TERM
+        while :; do
+          f=/backups/rmr-$$(date +%Y%m%d-%H%M).dump
+          if PGPASSWORD="$$POSTGRES_PASSWORD" pg_dump -h xeno-db -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Fc -f "$$f.part"; then
+            mv "$$f.part" "$$f" && echo "backup ok: $$f"
+          else
+            rm -f "$$f.part"; echo "backup FAILED"
+          fi
+          find /backups -name 'rmr-*.dump' -mtime +14 -delete
+          sleep 86400 & wait $$!
+        done
+    volumes:
+      - ../backups:/backups
+    depends_on:
+      xeno-db: { condition: service_healthy }
+    mem_limit: 128m
+    restart: unless-stopped
+    logging: *logging
+
+  xeno-backend:
+    build: ../backend
+    image: xeno-stars-backend
+    container_name: xeno-backend
+    env_file: ../.env
+    # One process with threads, like `runserver` on the laptop: in-process caches behave the same.
+    # The long timeout covers supplier calls that CELERY_EAGER runs inside the request.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             exec gunicorn config.wsgi:application -b 0.0.0.0:8000 --workers 1 --threads 8 --timeout 120"
+    volumes:
+      - media:/app/media         # receipts and delivery proofs
+    depends_on:
+      xeno-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [default, edge]
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+
+  xeno-worker:
+    image: xeno-stars-backend
+    env_file: ../.env
+    command: python manage.py run_local_worker
+    volumes:
+      - media:/app/media
+    depends_on:
+      xeno-backend: { condition: service_healthy }   # migrations are applied by the backend
+    profiles: [live]
+    mem_limit: 384m
+    restart: unless-stopped
+    logging: *logging
+
+  xeno-bot:
+    build:
+      context: ..
+      dockerfile: bot/Dockerfile
+    image: xeno-stars-bot
+    env_file: ../.env            # BACKEND_URL=http://xeno-backend:8000; no REDIS_URL => FSM in memory
+    depends_on:
+      xeno-backend: { condition: service_healthy }
+    profiles: [live]
+    mem_limit: 256m
+    restart: unless-stopped
+    logging: *logging
+
+  # @CardXabarBot listener. Needs a Telegram sign-in once, on this server:
+  #   docker compose -f deploy/docker-compose.server.yml run --rm -it xeno-cardxabar \
+  #     python manage.py run_cardxabar --login
+  # then: docker compose -f deploy/docker-compose.server.yml --profile cardxabar up -d
+  xeno-cardxabar:
+    image: xeno-stars-backend
+    env_file: ../.env
+    command: python manage.py run_cardxabar
+    volumes:
+      - tgsession:/secrets       # settings.BASE_DIR.parent / "secrets" == /secrets in the image
+    depends_on:
+      xeno-backend: { condition: service_healthy }
+    profiles: [cardxabar]
+    mem_limit: 256m
+    restart: unless-stopped
+    logging: *logging
+
+  xeno-web:
+    build:
+      context: ../frontend
+      args: { BACKEND_URL: "http://xeno-backend:8000" }
+    image: xeno-stars-web
+    container_name: xeno-web
+    networks: [default, edge]
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  edge:
+    external: true
+    name: aligo_default
+
+volumes:
+  pgdata:
+  media:
+  tgsession:
