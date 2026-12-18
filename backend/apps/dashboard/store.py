@@ -9,6 +9,9 @@ KEYS = (
     "nft_fee_percent", "min_withdrawal", "nft_transfer_stars",
     "gift_markup_percent",
     "ton_cost_uzs",  # what 1 TON really costs the admin; unset or 0 = use the official rate
+    # What a 1-month Premium costs the admin (so'm), for profit only: no supplier sells it, so it is always
+    # delivered by hand. Customers still pay premium_1m_price. Unset = cost unknown until typed per order.
+    "premium_1m_cost",
 )
 DEFAULTS = dict.fromkeys(KEYS)  # kept for callers that iterate keys
 

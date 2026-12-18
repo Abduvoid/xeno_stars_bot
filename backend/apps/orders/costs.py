@@ -6,7 +6,8 @@ never delay or fail an order. Sources, all real:
   * the Central Bank's USD rate for the day of delivery (https://cbu.uz/uz/arkhiv-kursov-valyut/veb-masteram/);
   * or, when the admin has set `ton_cost_uzs`, what 1 TON really costs them.
 Items the admin delivered by hand have no known cost until the admin types it: they stay NULL and are reported as
-such, they are never counted as free.
+such, they are never counted as free. The exception is the 1-month Premium, which no supplier sells: its cost is the
+admin's fixed figure `premium_1m_cost` when that is set.
 """
 import logging
 from datetime import date
@@ -80,10 +81,20 @@ def _order_cost(o: Order, p: _Prices) -> int:
     return p.uzs(p.premium(o.months), o.completed_at, 1, spent)
 
 
-def fill() -> int:
-    """Price everything delivered automatically that has no cost yet. Returns how many were priced."""
-    if not settings.FRAGMENTAPI_UZ_KEY:
+def fill_premium_1m() -> int:
+    """Give every delivered 1-month Premium without a cost the admin's fixed figure. Never overwrites a typed cost."""
+    cost = store.get_int("premium_1m_cost")
+    if cost is None:
         return 0
+    return Order.objects.filter(status=Order.Status.COMPLETED, kind=Order.Kind.PREMIUM, months=1,
+                                cost_price__isnull=True).update(cost_price=cost)
+
+
+def fill() -> int:
+    """Price everything delivered that has no cost yet. Returns how many were priced."""
+    done = fill_premium_1m()
+    if not settings.FRAGMENTAPI_UZ_KEY:
+        return done
     orders = list(Order.objects.filter(status=Order.Status.COMPLETED, cost_price__isnull=True, completed_at__isnull=False,
                                        supplier__kind__in=["fragment_uz", "telegram_gift"])
                   .exclude(external_id__startswith="manual:").exclude(kind="gift", gift__star_count__isnull=True)
@@ -91,8 +102,8 @@ def fill() -> int:
     rewards = list(ReferralReward.objects.filter(status=ReferralReward.Status.SENT, cost_price__isnull=True,
                                                  star_count__isnull=False, sent_at__isnull=False)[:BATCH])
     if not orders and not rewards:
-        return 0
-    prices, done = _Prices(), 0
+        return done
+    prices = _Prices()
     jobs = [(o, lambda o=o: _order_cost(o, prices)) for o in orders]
     jobs += [(r, lambda r=r: prices.uzs(prices.star(), r.sent_at, r.star_count)) for r in rewards]
     for row, cost in jobs:

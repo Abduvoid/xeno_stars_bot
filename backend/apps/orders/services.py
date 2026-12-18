@@ -313,6 +313,8 @@ def complete_manual(admin, order_id, reference, photo=None, review="", cost=None
         if o.status != S.MANUAL_PROCESSING:
             raise InvalidState(f"Order is {o.status}")
         o.status, o.external_id, o.completed_at = S.COMPLETED, f"manual:{reference[:100]}", timezone.now()
+        if cost is None and o.kind == Order.Kind.PREMIUM and o.months == 1:
+            cost = store.get_int("premium_1m_cost")  # no supplier sells it: the admin's fixed figure (may be unset)
         o.review, o.cost_price = review, cost
         if photo is not None:
             o.proof.save(f"{uuid.uuid4().hex}{ext}", photo, save=False)

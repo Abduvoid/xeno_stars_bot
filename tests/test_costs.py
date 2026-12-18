@@ -133,3 +133,43 @@ def test_funds(staff, user, rates, monkeypatch):
     monkeypatch.setattr(telegram, "call_api", lambda m, p: {"amount": 12})
     assert client_for(user).get("/api/admin/funds/").status_code == 403
     assert client_for(staff).get("/api/admin/funds/").json() == {"ton": 10.05, "stars_left": 500, "bot_stars": 12}
+
+
+def test_premium_1m_cost_is_the_admins_fixed_figure(user, settings):
+    settings.FRAGMENTAPI_UZ_KEY = ""  # nothing else may be priced: only the fixed 1-month figure applies
+    assert store.get_int("premium_1m_cost") == 36_000  # seeded by migration
+    unknown = _done(user, kind="premium", months=1, total=43_000)
+    typed = _done(user, kind="premium", months=1, total=43_000, cost_price=40_000)
+    three = _done(user, kind="premium", months=3, total=154_000)
+    assert costs.fill() == 1
+    for o in (unknown, typed, three):
+        o.refresh_from_db()
+    assert (unknown.cost_price, typed.cost_price, three.cost_price) == (36_000, 40_000, None)
+    assert unknown.total_price == 43_000  # what the customer paid is untouched
+    assert costs.fill() == 0
+
+
+def test_manual_completion_of_1m_premium_defaults_to_the_fixed_cost(staff, user):
+    blank = _done(user, kind="premium", months=1, total=43_000)
+    typed = _done(user, kind="premium", months=1, total=43_000)
+    Order.objects.filter(pk__in=[blank.pk, typed.pk]).update(status="manual_processing", completed_at=None)
+    c = client_for(staff)
+    r = c.post(f"/api/admin/orders/{blank.public_id}/complete/", {"reference": "x"}, format="multipart").json()
+    assert (r["cost_price"], r["total_price"]) == (36_000, 43_000)
+    r = c.post(f"/api/admin/orders/{typed.public_id}/complete/", {"reference": "x", "cost": "41000"}, format="multipart")
+    assert r.json()["cost_price"] == 41_000  # a figure the admin types always wins
+
+
+def test_without_the_setting_a_1m_premium_cost_stays_unknown(user, settings):
+    from apps.dashboard.models import SystemSetting
+    settings.FRAGMENTAPI_UZ_KEY = ""
+    SystemSetting.objects.filter(key="premium_1m_cost").delete()
+    o = _done(user, kind="premium", months=1, total=43_000)
+    assert costs.fill() == 0
+    o.refresh_from_db()
+    assert o.cost_price is None
+
+
+def test_premium_1m_cost_is_admin_only(superadmin, user):
+    assert client_for(superadmin).get("/api/admin/settings/").json()["premium_1m_cost"] == 36_000
+    assert "premium_1m_cost" not in client_for(user).get("/api/public/settings/").json()
